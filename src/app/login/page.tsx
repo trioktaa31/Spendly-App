@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
+import Image from 'next/image'
 import { Mail, Lock, Eye, EyeOff, Building2, ArrowRight } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 
@@ -64,55 +65,62 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex">
       {/* Left Decorative Panel */}
+      {/* Left Decorative Panel with Real Apartment Photography */}
       <motion.div
         initial={{ opacity: 0, x: -50 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.6 }}
-        className="hidden lg:flex lg:w-1/2 relative overflow-hidden"
+        className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-[#1E170F]"
       >
-        {/* Gradient background */}
-        <div className="absolute inset-0 bg-gradient-to-br from-primary-600 via-primary-500 to-brown-300" />
-
-        {/* Decorative circles */}
-        <div className="absolute top-20 right-20 w-64 h-64 bg-white/10 rounded-full blur-xl" />
-        <div className="absolute bottom-32 left-16 w-48 h-48 bg-white/5 rounded-full blur-lg" />
-        <div className="absolute top-1/3 left-1/3 w-32 h-32 bg-primary-400/30 rounded-full blur-md" />
+        {/* Real Luxury Residence Image */}
+        <Image
+          src="https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1600&q=85"
+          alt="Veloura Residence Luxury Condominium"
+          fill
+          className="object-cover object-center opacity-45 scale-105"
+          priority
+        />
+        {/* Warm gold / dark vignette overlay */}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#1A130B] via-[#2A1D0D]/60 to-[#1A130B]/90" />
 
         {/* Content */}
         <div className="relative z-10 flex flex-col justify-between p-12 text-white w-full">
           {/* Logo */}
           <div>
             <div className="flex items-center gap-3 mb-2">
-              <Building2 className="w-10 h-10" />
+              <div className="w-10 h-10 rounded-xl bg-[#C4A265]/20 backdrop-blur-md border border-[#C4A265]/40 flex items-center justify-center text-[#C4A265]">
+                <Building2 className="w-6 h-6" />
+              </div>
               <div>
-                <h2 className="text-xl font-bold tracking-wider">VELOURA</h2>
-                <p className="text-xs tracking-[0.3em] text-white/70">RESIDENCE</p>
+                <h2 className="text-xl font-bold tracking-wider text-white">VELOURA</h2>
+                <p className="text-[10px] tracking-[0.3em] text-[#C4A265]">RESIDENCE</p>
               </div>
             </div>
           </div>
 
           {/* Center content */}
           <div>
-            <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm px-4 py-2 rounded-full mb-6">
-              <span className="w-8 h-8 bg-white text-primary-600 rounded-lg flex items-center justify-center font-bold text-sm">S</span>
-              <span className="font-semibold">Spendly</span>
+            <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md border border-white/20 px-4 py-2 rounded-full mb-6">
+              <span className="w-7 h-7 bg-[#C4A265] text-[#251C06] rounded-lg flex items-center justify-center font-extrabold text-xs">S</span>
+              <span className="font-semibold text-sm text-white">Spendly Portal Penghuni</span>
             </div>
-            <h1 className="text-4xl font-bold mb-4 leading-tight">
+            <h1 className="text-4xl font-extrabold mb-4 leading-tight text-white drop-shadow-md">
               Kelola tagihan<br />apartemenmu<br />dengan mudah.
             </h1>
-            <p className="text-white/70 text-lg max-w-md">
-              Pantau pemakaian, bayar tagihan, dan terima notifikasi paket — semua dalam satu platform.
+            <p className="text-stone-300 text-base max-w-md leading-relaxed">
+              Pantau pemakaian listrik &amp; air, bayar tagihan via Virtual Account, dan terima notifikasi paket tiba langsung di ponsel Anda.
             </p>
           </div>
 
-          {/* Bottom decorative buildings silhouette using CSS */}
-          <div className="flex items-end gap-2 opacity-30">
-            <div className="w-16 h-32 bg-white/40 rounded-t-lg" />
-            <div className="w-12 h-48 bg-white/30 rounded-t-lg" />
-            <div className="w-20 h-40 bg-white/35 rounded-t-lg" />
-            <div className="w-14 h-56 bg-white/25 rounded-t-lg" />
-            <div className="w-18 h-36 bg-white/30 rounded-t-lg" />
-            <div className="w-16 h-44 bg-white/35 rounded-t-lg" />
+          {/* Bottom badge */}
+          <div className="p-4 rounded-2xl bg-black/40 backdrop-blur-md border border-white/10 max-w-sm flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-[#C4A265]/20 flex items-center justify-center text-[#C4A265] flex-shrink-0 font-bold">
+              ✓
+            </div>
+            <div className="text-xs">
+              <p className="font-bold text-white">Akses Hunian Eksklusif</p>
+              <p className="text-stone-300">Terhubung langsung dengan tim Building Management</p>
+            </div>
           </div>
         </div>
       </motion.div>

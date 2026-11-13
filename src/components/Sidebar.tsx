@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -84,14 +85,23 @@ export default function Sidebar() {
         </ul>
       </nav>
 
-      {/* Decorative apartment image placeholder */}
-      <div className="px-6 mb-4">
-        <div className="relative h-32 rounded-2xl overflow-hidden bg-gradient-to-br from-primary-200 via-cream-200 to-primary-100">
-          <div className="absolute bottom-0 left-3 w-10 h-20 bg-primary-400/40 rounded-t-lg" />
-          <div className="absolute bottom-0 left-16 w-8 h-28 bg-primary-500/30 rounded-t-lg" />
-          <div className="absolute bottom-0 right-8 w-12 h-24 bg-primary-300/40 rounded-t-lg" />
-          <div className="absolute bottom-0 right-3 w-6 h-16 bg-primary-400/30 rounded-t-lg" />
-          <div className="absolute top-4 right-4 w-6 h-6 bg-primary-400/30 rounded-full" />
+      {/* Apartment photo card in sidebar */}
+      <div className="px-5 mb-4">
+        <div className="relative h-32 rounded-2xl overflow-hidden shadow-sm border border-cream-300/80 group">
+          <Image
+            src="https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=600&q=80"
+            alt="Veloura Residence Building"
+            fill
+            className="object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-3">
+            <span className="text-white text-[11px] font-bold tracking-wide">
+              Veloura Tower A
+            </span>
+            <span className="text-stone-300 text-[10px]">
+              Kawasan Sudirman, Jakarta
+            </span>
+          </div>
         </div>
       </div>
 

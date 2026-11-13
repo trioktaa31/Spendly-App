@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import Image from 'next/image'
 import {
   Building2,
   Wrench,
@@ -17,9 +18,37 @@ import {
   Send,
   MessageSquare,
   HelpCircle,
+  ExternalLink,
 } from 'lucide-react'
 import { dummyAnnouncements, dummyResident } from '@/lib/dummy-data'
 import { formatShortDate } from '@/lib/utils'
+
+const facilities = [
+  {
+    name: 'Kolam Renang Olympic & Jacuzzi',
+    desc: 'Lantai 5 · Buka 06:00 - 21:00 WIB',
+    image: 'https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?auto=format&fit=crop&w=600&q=80',
+    tag: 'Fasilitas Air',
+  },
+  {
+    name: 'Fitness & Gym Center',
+    desc: 'Lantai 5 · Buka 06:00 - 22:00 WIB',
+    image: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=600&q=80',
+    tag: 'Kebugaran',
+  },
+  {
+    name: 'Rooftop Sky Garden & Lounge',
+    desc: 'Lantai 32 · Buka 07:00 - 22:00 WIB',
+    image: 'https://images.unsplash.com/photo-1519999482648-25049ddd37b1?auto=format&fit=crop&w=600&q=80',
+    tag: 'Pemandangan Kota',
+  },
+  {
+    name: 'Lobby & Concierge Resepsionis',
+    desc: 'Lantai Ground · Layanan 24 Jam',
+    image: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=80',
+    tag: 'Layanan 24 Jam',
+  },
+]
 
 export default function InfoApartemenPage() {
   const [activeCategory, setActiveCategory] = useState<string>('all')
@@ -75,44 +104,48 @@ export default function InfoApartemenPage() {
 
   return (
     <div className="space-y-8 max-w-6xl pb-16">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Informasi &amp; Pengumuman Apartemen</h1>
-        <p className="text-gray-500 text-sm mt-0.5">
-          Pusat informasi pemeliharaan gedung, operasional, dan layanan penghuni Veloura Residence
-        </p>
+      {/* Header with Visual Banner */}
+      <div className="relative rounded-3xl overflow-hidden shadow-lg border border-cream-300 min-h-[180px] flex items-end p-6 md:p-8 bg-[#1A130B]">
+        <Image
+          src="https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1400&q=80"
+          alt="Veloura Residence Exterior"
+          fill
+          className="object-cover opacity-45"
+          priority
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#1A130B] via-[#1A130B]/60 to-transparent" />
+
+        <div className="relative z-10 text-white">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#C4A265]/30 backdrop-blur-md text-[#F5EDDB] text-xs font-semibold mb-2 border border-[#C4A265]/40">
+            <Building2 className="w-3.5 h-3.5" /> Kawasan Residensial Terpadu
+          </div>
+          <h1 className="text-2xl md:text-3xl font-extrabold text-white">Veloura Residence Jakarta</h1>
+          <p className="text-stone-300 text-xs md:text-sm mt-1 flex items-center gap-1.5">
+            <MapPin className="w-3.5 h-3.5 text-[#C4A265]" /> Jl. Jend. Sudirman Kav. 52-53, Jakarta Selatan · Pengelola: {dummyResident.management_company}
+          </p>
+        </div>
       </div>
 
-      {/* Building Profile & Emergency Contacts */}
+      {/* Building Stats & Emergency Contacts */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Profile Card */}
-        <div className="lg:col-span-2 glass-card p-6 relative overflow-hidden">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#8B6914] to-[#C4A265] text-white flex items-center justify-center font-bold shadow-md">
-              <Building2 className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="text-xl font-bold text-gray-900">Veloura Residence Jakarta</h3>
-              <p className="text-xs text-gray-500 flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 text-[#8B6914]" /> Jl. Jend. Sudirman Kav. 52-53, Jakarta Selatan
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-3 border-t border-cream-200">
-            <div className="bg-cream-100/60 p-3 rounded-xl">
-              <span className="text-gray-400 block mb-0.5">Pengelola</span>
+        <div className="lg:col-span-2 glass-card p-6">
+          <h3 className="font-bold text-gray-900 text-base mb-3 flex items-center gap-2">
+            <Building2 className="w-5 h-5 text-[#8B6914]" /> Sekilas Properti &amp; Operasional
+          </h3>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-2">
+            <div className="bg-cream-100/70 p-3 rounded-xl border border-cream-200">
+              <span className="text-gray-400 block mb-0.5">Pengelola Gedung</span>
               <span className="font-semibold text-gray-800">{dummyResident.management_company}</span>
             </div>
-            <div className="bg-cream-100/60 p-3 rounded-xl">
+            <div className="bg-cream-100/70 p-3 rounded-xl border border-cream-200">
               <span className="text-gray-400 block mb-0.5">Total Tower</span>
               <span className="font-semibold text-gray-800">3 Tower (A, B, C)</span>
             </div>
-            <div className="bg-cream-100/60 p-3 rounded-xl">
-              <span className="text-gray-400 block mb-0.5">Jam Operasional Kantor</span>
-              <span className="font-semibold text-gray-800">08:00 - 17:00 WIB</span>
+            <div className="bg-cream-100/70 p-3 rounded-xl border border-cream-200">
+              <span className="text-gray-400 block mb-0.5">Kantor Pengelola</span>
+              <span className="font-semibold text-gray-800">Lantai Mezanin Tower A</span>
             </div>
-            <div className="bg-cream-100/60 p-3 rounded-xl">
+            <div className="bg-cream-100/70 p-3 rounded-xl border border-cream-200">
               <span className="text-gray-400 block mb-0.5">Security / Helpdesk</span>
               <span className="font-semibold text-emerald-700">24 Jam Standby</span>
             </div>
@@ -122,22 +155,22 @@ export default function InfoApartemenPage() {
         {/* Emergency Contacts */}
         <div className="glass-card p-6 bg-gradient-to-br from-cream-100/80 to-white">
           <h4 className="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2">
-            <Phone className="w-4 h-4 text-[#8B6914]" /> Kontak Darurat &amp; Helpdesk
+            <Phone className="w-4 h-4 text-[#8B6914]" /> Kontak Cepat &amp; Helpdesk
           </h4>
-          <div className="space-y-2.5 text-xs">
-            <div className="flex justify-between items-center p-2.5 bg-white rounded-xl border border-cream-200 shadow-2xl shadow-cream-100">
-              <span className="text-gray-600 font-medium">Lobby &amp; Security 24 Jam</span>
+          <div className="space-y-2 text-xs">
+            <div className="flex justify-between items-center p-2.5 bg-white rounded-xl border border-cream-200 shadow-sm">
+              <span className="text-gray-600 font-medium">Lobby &amp; Security</span>
               <a href="tel:0215551234" className="font-mono font-bold text-primary-600 hover:underline">
                 (021) 555-1234
               </a>
             </div>
-            <div className="flex justify-between items-center p-2.5 bg-white rounded-xl border border-cream-200 shadow-2xl shadow-cream-100">
-              <span className="text-gray-600 font-medium">Engineering / Teknisi</span>
+            <div className="flex justify-between items-center p-2.5 bg-white rounded-xl border border-cream-200 shadow-sm">
+              <span className="text-gray-600 font-medium">Teknisi / Engineering</span>
               <a href="tel:0215551235" className="font-mono font-bold text-primary-600 hover:underline">
                 (021) 555-1235
               </a>
             </div>
-            <div className="flex justify-between items-center p-2.5 bg-white rounded-xl border border-cream-200 shadow-2xl shadow-cream-100">
+            <div className="flex justify-between items-center p-2.5 bg-white rounded-xl border border-cream-200 shadow-sm">
               <span className="text-gray-600 font-medium">Customer Service</span>
               <a href="tel:081299998888" className="font-mono font-bold text-emerald-600 hover:underline">
                 0812-9999-8888
@@ -147,12 +180,53 @@ export default function InfoApartemenPage() {
         </div>
       </div>
 
+      {/* VISUAL GALLERY FASILITAS PENGHUNI */}
+      <div className="space-y-4">
+        <div>
+          <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-[#8B6914]" /> Fasilitas Eksklusif Penghuni
+          </h3>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Daftar fasilitas yang dapat dinikmati oleh seluruh penghuni Veloura Residence
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {facilities.map((fac, idx) => (
+            <motion.div
+              key={idx}
+              whileHover={{ y: -4 }}
+              className="bg-white rounded-2xl overflow-hidden border border-cream-300 shadow-sm group transition-all"
+            >
+              <div className="relative h-40 w-full overflow-hidden">
+                <Image
+                  src={fac.image}
+                  alt={fac.name}
+                  fill
+                  className="object-cover group-hover:scale-105 transition-transform duration-500"
+                />
+                <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-white text-[10px] font-semibold">
+                  {fac.tag}
+                </span>
+              </div>
+              <div className="p-4">
+                <h4 className="font-bold text-sm text-gray-900 line-clamp-1">{fac.name}</h4>
+                <p className="text-xs text-gray-500 mt-1">{fac.desc}</p>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+
       {/* Announcements & Maintenance Schedules */}
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-            <Wrench className="w-5 h-5 text-[#8B6914]" /> Jadwal Pemeliharaan &amp; Berita Apartemen
-          </h3>
+          <div>
+            <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+              <Wrench className="w-5 h-5 text-[#8B6914]" /> Jadwal Pemeliharaan &amp; Pengumuman
+            </h3>
+            <p className="text-xs text-gray-500">Info operasional terkini dari tim pengelola</p>
+          </div>
 
           {/* Filter Tabs */}
           <div className="flex flex-wrap gap-1.5 bg-cream-100 p-1 rounded-2xl border border-cream-300">
@@ -212,105 +286,77 @@ export default function InfoApartemenPage() {
         </div>
       </div>
 
-      {/* Facilities & Resident Rules */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-4">
-        {/* Facilities */}
-        <div className="glass-card p-6">
-          <h3 className="text-base font-bold text-gray-900 mb-4 flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#8B6914]" /> Fasilitas Penghuni
-          </h3>
-          <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="p-3 bg-white rounded-xl border border-cream-200">
-              <p className="font-bold text-gray-800">🏊 Kolam Renang Olympic</p>
-              <p className="text-gray-500 mt-1">Lantai 5 · 06:00 - 21:00 WIB</p>
-            </div>
-            <div className="p-3 bg-white rounded-xl border border-cream-200">
-              <p className="font-bold text-gray-800">🏋️ Fitness &amp; Gym Center</p>
-              <p className="text-gray-500 mt-1">Lantai 5 · 06:00 - 22:00 WIB</p>
-            </div>
-            <div className="p-3 bg-white rounded-xl border border-cream-200">
-              <p className="font-bold text-gray-800">🌳 Rooftop Sky Garden</p>
-              <p className="text-gray-500 mt-1">Lantai 32 · 07:00 - 22:00 WIB</p>
-            </div>
-            <div className="p-3 bg-white rounded-xl border border-cream-200">
-              <p className="font-bold text-gray-800">🎾 Lapangan Tenis</p>
-              <p className="text-gray-500 mt-1">Lantai 6 · Reservasi via CS</p>
-            </div>
+      {/* Lapor Kendala / Request Maintenance */}
+      <div className="glass-card p-6">
+        <h3 className="text-base font-bold text-gray-900 mb-1 flex items-center gap-2">
+          <Wrench className="w-4 h-4 text-[#8B6914]" /> Lapor Kendala / Request Teknisi
+        </h3>
+        <p className="text-xs text-gray-500 mb-4">
+          Laporkan kendala fasilitas unit (pipa bocor, AC, kelistrikan) langsung ke tim engineering.
+        </p>
+
+        {ticketSuccess ? (
+          <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-700 text-xs flex items-center gap-3">
+            <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
+            <span>
+              Laporan berhasil dikirim! Petugas maintenance akan menghubungi Anda ke unit {dummyResident.unit_number}.
+            </span>
           </div>
-        </div>
-
-        {/* Lapor Gangguan / Request Maintenance */}
-        <div className="glass-card p-6">
-          <h3 className="text-base font-bold text-gray-900 mb-1 flex items-center gap-2">
-            <Wrench className="w-4 h-4 text-[#8B6914]" /> Lapor Kendala / Request Teknisi
-          </h3>
-          <p className="text-xs text-gray-500 mb-4">
-            Laporkan masalah fasilitas unit (pipa bocor, AC, listrik) langsung ke tim engineering.
-          </p>
-
-          {ticketSuccess ? (
-            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-700 text-xs flex items-center gap-3">
-              <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
-              <span>
-                Laporan berhasil dikirim! Petugas maintenance akan menghubungi Anda ke unit {dummyResident.unit_number}.
-              </span>
-            </div>
-          ) : (
-            <form onSubmit={handleSendTicket} className="space-y-3">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[11px] font-semibold text-gray-600 block mb-1">
-                    Kategori Kendala
-                  </label>
-                  <select
-                    value={ticketCategory}
-                    onChange={(e) => setTicketCategory(e.target.value)}
-                    className="w-full text-xs p-2.5 rounded-xl border border-cream-300 bg-white focus:outline-none"
-                  >
-                    <option value="listrik">Kelistrikan / Lampu</option>
-                    <option value="air">Pipa / Aliran Air</option>
-                    <option value="ac">AC / Ventilasi</option>
-                    <option value="lainnya">Lainnya</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-gray-600 block mb-1">
-                    Judul Singkat
-                  </label>
-                  <input
-                    type="text"
-                    value={ticketSubject}
-                    onChange={(e) => setTicketSubject(e.target.value)}
-                    placeholder="Contoh: Wastafel bocor"
-                    required
-                    className="w-full text-xs p-2.5 rounded-xl border border-cream-300 bg-white focus:outline-none"
-                  />
-                </div>
-              </div>
-
+        ) : (
+          <form onSubmit={handleSendTicket} className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-[11px] font-semibold text-gray-600 block mb-1">
-                  Deskripsi Masalah
+                  Kategori Kendala
                 </label>
-                <textarea
-                  rows={2}
-                  value={ticketDescription}
-                  onChange={(e) => setTicketDescription(e.target.value)}
-                  placeholder="Jelaskan detail kendala yang dialami..."
+                <select
+                  value={ticketCategory}
+                  onChange={(e) => setTicketCategory(e.target.value)}
+                  className="w-full text-xs p-2.5 rounded-xl border border-cream-300 bg-white focus:outline-none"
+                >
+                  <option value="listrik">Kelistrikan / Lampu</option>
+                  <option value="air">Pipa / Aliran Air</option>
+                  <option value="ac">AC / Ventilasi</option>
+                  <option value="lainnya">Lainnya</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-gray-600 block mb-1">
+                  Judul Singkat
+                </label>
+                <input
+                  type="text"
+                  value={ticketSubject}
+                  onChange={(e) => setTicketSubject(e.target.value)}
+                  placeholder="Contoh: Wastafel bocor"
                   required
                   className="w-full text-xs p-2.5 rounded-xl border border-cream-300 bg-white focus:outline-none"
                 />
               </div>
+            </div>
 
-              <button
-                type="submit"
-                className="w-full py-2.5 bg-gradient-to-r from-[#8B6914] to-[#C4A265] text-white text-xs font-semibold rounded-xl hover:shadow-md transition-all active:scale-95 flex items-center justify-center gap-2"
-              >
-                <Send className="w-3.5 h-3.5" /> Kirim Laporan ke Teknisi
-              </button>
-            </form>
-          )}
-        </div>
+            <div>
+              <label className="text-[11px] font-semibold text-gray-600 block mb-1">
+                Deskripsi Masalah
+              </label>
+              <textarea
+                rows={2}
+                value={ticketDescription}
+                onChange={(e) => setTicketDescription(e.target.value)}
+                placeholder="Jelaskan detail kendala yang dialami..."
+                required
+                className="w-full text-xs p-2.5 rounded-xl border border-cream-300 bg-white focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-2.5 bg-gradient-to-r from-[#8B6914] to-[#C4A265] text-white text-xs font-semibold rounded-xl hover:shadow-md transition-all active:scale-95 flex items-center justify-center gap-2"
+            >
+              <Send className="w-3.5 h-3.5" /> Kirim Laporan ke Teknisi
+            </button>
+          </form>
+        )}
       </div>
     </div>
   )

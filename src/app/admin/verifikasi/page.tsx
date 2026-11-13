@@ -1,0 +1,164 @@
+'use client'
+
+import { useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  CheckSquare,
+  CheckCircle2,
+  AlertCircle,
+  X,
+  CreditCard,
+  Building,
+  Filter,
+} from 'lucide-react'
+import { dummyVerificationList } from '@/lib/dummy-admin-data'
+import { formatRupiah } from '@/lib/utils'
+
+export default function VerifikasiPembayaranPage() {
+  const [list, setList] = useState(dummyVerificationList)
+  const [activeTab, setActiveTab] = useState<'semua' | 'menunggu' | 'terverifikasi' | 'gagal'>('semua')
+  const [toastMessage, setToastMessage] = useState<string | null>(null)
+
+  const handleVerify = (id: string, unit: string) => {
+    setList((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, status: 'terverifikasi' as const } : item))
+    )
+    setToastMessage(`Pembayaran Unit ${unit} berhasil diverifikasi & status diubah menjadi Lunas!`)
+    setTimeout(() => setToastMessage(null), 3000)
+  }
+
+  const filteredList = list.filter((item) => {
+    if (activeTab === 'semua') return true
+    return item.status === activeTab
+  })
+
+  const countMenunggu = list.filter((item) => item.status === 'menunggu').length
+
+  return (
+    <div className="space-y-6 max-w-7xl pb-16">
+      {/* Title */}
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Verifikasi Pembayaran</h1>
+        <p className="text-xs text-gray-500 mt-0.5">
+          Cek dan konfirmasi pembayaran Virtual Account yang masuk dari penghuni.
+        </p>
+      </div>
+
+      {toastMessage && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800 text-xs flex items-center gap-3 shadow-sm"
+        >
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+          <span>{toastMessage}</span>
+        </motion.div>
+      )}
+
+      {/* Tabs and Period Filter */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        {/* Tabs */}
+        <div className="flex gap-1.5 bg-cream-100 p-1 rounded-2xl border border-cream-300">
+          {[
+            { id: 'semua', label: 'Semua' },
+            { id: 'menunggu', label: `Menunggu (${countMenunggu})` },
+            { id: 'terverifikasi', label: 'Terverifikasi' },
+            { id: 'gagal', label: 'Gagal' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id as any)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                activeTab === tab.id
+                  ? 'bg-white text-gray-900 shadow-sm'
+                  : 'text-gray-500 hover:text-gray-800'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Period badge */}
+        <div className="text-xs font-semibold text-gray-600 bg-white border border-cream-300 px-3.5 py-1.5 rounded-xl">
+          Periode: <strong className="text-gray-900">Nov 2026</strong>
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="bg-white rounded-3xl border border-cream-300 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs text-left">
+            <thead>
+              <tr className="border-b border-cream-200 bg-cream-50/50 text-gray-400 font-semibold">
+                <th className="py-3.5 px-5">Waktu</th>
+                <th className="py-3.5 px-4">Unit</th>
+                <th className="py-3.5 px-4">Pemilik</th>
+                <th className="py-3.5 px-4">Bank VA</th>
+                <th className="py-3.5 px-4">Jumlah</th>
+                <th className="py-3.5 px-4">Status</th>
+                <th className="py-3.5 px-5 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-cream-100">
+              {filteredList.map((row) => (
+                <tr key={row.id} className="hover:bg-cream-50/70 transition-colors">
+                  <td className="py-3.5 px-5 text-gray-400 font-medium">{row.time}</td>
+                  <td className="py-3.5 px-4 font-bold text-gray-900">{row.unit}</td>
+                  <td className="py-3.5 px-4 font-semibold text-gray-800">{row.owner}</td>
+                  <td className="py-3.5 px-4">
+                    <span className="font-semibold text-gray-600 bg-gray-100 px-2.5 py-0.5 rounded-md text-[11px]">
+                      {row.bank}
+                    </span>
+                  </td>
+                  <td className="py-3.5 px-4 font-bold text-gray-900">
+                    {formatRupiah(row.amount)}
+                  </td>
+                  <td className="py-3.5 px-4">
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                        row.status === 'terverifikasi'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : row.status === 'menunggu'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-red-100 text-red-800'
+                      }`}
+                    >
+                      {row.status === 'terverifikasi'
+                        ? 'Terverifikasi'
+                        : row.status === 'menunggu'
+                        ? 'Menunggu'
+                        : 'Gagal'}
+                    </span>
+                  </td>
+                  <td className="py-3.5 px-5 text-right">
+                    {row.status === 'menunggu' ? (
+                      <button
+                        onClick={() => handleVerify(row.id, row.unit)}
+                        className="px-3.5 py-1 bg-[#8B6914] hover:bg-[#A88642] text-white rounded-lg font-semibold text-[11px] transition-colors shadow-sm active:scale-95"
+                      >
+                        Verifikasi
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => alert(`Detail transaksi ${row.unit}: Lunas via ${row.bank} Virtual Account.`)}
+                        className="px-3 py-1 bg-white border border-cream-300 rounded-lg text-gray-600 hover:bg-cream-100 font-semibold text-[11px] transition-colors"
+                      >
+                        Detail
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Footer */}
+        <div className="p-4 border-t border-cream-200 text-xs text-gray-400">
+          Menampilkan {filteredList.length} dari 14 transaksi
+        </div>
+      </div>
+    </div>
+  )
+}

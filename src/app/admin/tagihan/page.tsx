@@ -1,0 +1,249 @@
+'use client'
+
+import { useState } from 'react'
+import { motion } from 'framer-motion'
+import {
+  Receipt,
+  Droplets,
+  Zap,
+  Building,
+  CheckCircle2,
+  AlertCircle,
+  Save,
+  Send,
+} from 'lucide-react'
+import { dummyUnits } from '@/lib/dummy-admin-data'
+import { formatRupiah } from '@/lib/utils'
+
+export default function KelolaTagihanPage() {
+  const [selectedUnitId, setSelectedUnitId] = useState(dummyUnits[0].id)
+  const currentUnit = dummyUnits.find((u) => u.id === selectedUnitId) || dummyUnits[0]
+
+  // Form states
+  const [airAwal, setAirAwal] = useState<number>(currentUnit.airMeterAwal)
+  const [airAkhir, setAirAkhir] = useState<number>(currentUnit.airMeterAkhir)
+  const [listrikAwal, setListrikAwal] = useState<number>(currentUnit.listrikMeterAwal)
+  const [listrikAkhir, setListrikAkhir] = useState<number>(currentUnit.listrikMeterAkhir)
+  const [luasUnit, setLuasUnit] = useState<number>(currentUnit.area)
+  const [tarifIPL, setTarifIPL] = useState<number>(25000)
+
+  const [notification, setNotification] = useState<string | null>(null)
+
+  // Calculations
+  const pemakaianAir = Math.max(0, airAkhir - airAwal)
+  const pemakaianListrik = Math.max(0, listrikAkhir - listrikAwal)
+
+  const biayaIPL = luasUnit * tarifIPL
+  const biayaAir = pemakaianAir * 27083 // approx Rp 487.500 for 18 m³
+  const biayaListrik = pemakaianListrik * 2451 // approx Rp 1.010.000 for 412 kWh
+  const totalTagihan = biayaIPL + biayaAir + biayaListrik
+
+  const handleUnitChange = (id: string) => {
+    setSelectedUnitId(id)
+    const unit = dummyUnits.find((u) => u.id === id)
+    if (unit) {
+      setAirAwal(unit.airMeterAwal)
+      setAirAkhir(unit.airMeterAkhir)
+      setListrikAwal(unit.listrikMeterAwal)
+      setListrikAkhir(unit.listrikMeterAkhir)
+      setLuasUnit(unit.area)
+    }
+  }
+
+  const handlePublish = () => {
+    setNotification(
+      `Tagihan sebesar ${formatRupiah(totalTagihan)} untuk Unit ${currentUnit.unit} (${currentUnit.owner}) berhasil diterbitkan!`
+    )
+    setTimeout(() => setNotification(null), 4000)
+  }
+
+  return (
+    <div className="space-y-6 max-w-6xl pb-16">
+      {/* Title */}
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Kelola Tagihan</h1>
+        <p className="text-xs text-gray-500 mt-0.5">
+          Input meter air dan listrik, lalu terbitkan tagihan ke dashboard penghuni.
+        </p>
+      </div>
+
+      {notification && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800 text-xs flex items-center gap-3 shadow-sm"
+        >
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+          <span>{notification}</span>
+        </motion.div>
+      )}
+
+      {/* Progress Bar Header */}
+      <div className="bg-white p-5 rounded-2xl border border-cream-300 shadow-sm space-y-2">
+        <div className="flex justify-between items-center text-xs">
+          <span className="font-bold text-gray-800">Progres input meter November 2026</span>
+          <span className="font-semibold text-[#8B6914]">142 dari 150 unit (95%)</span>
+        </div>
+        <div className="w-full h-2.5 bg-cream-100 rounded-full overflow-hidden">
+          <div className="h-full bg-gradient-to-r from-[#8B6914] to-[#C4A265] rounded-full w-[95%]" />
+        </div>
+      </div>
+
+      {/* Main 2-Column Content */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left: Input Meter Form */}
+        <div className="lg:col-span-2 bg-white p-6 rounded-3xl border border-cream-300 shadow-sm space-y-5">
+          <h3 className="font-bold text-sm text-gray-900">Input meter unit</h3>
+
+          {/* Unit Selector */}
+          <div>
+            <label className="text-xs font-semibold text-gray-600 block mb-1.5">Pilih Unit</label>
+            <select
+              value={selectedUnitId}
+              onChange={(e) => handleUnitChange(e.target.value)}
+              className="w-full text-xs font-semibold p-3 rounded-xl border border-cream-300 bg-cream-50/50 focus:outline-none focus:ring-1 focus:ring-[#8B6914]"
+            >
+              {dummyUnits.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.unit} - {u.owner} ({u.type})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Water Meter */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="text-xs font-semibold text-gray-600 block mb-1 flex items-center gap-1.5">
+                <Droplets className="w-3.5 h-3.5 text-blue-600" /> Meter air awal (m³)
+              </label>
+              <input
+                type="number"
+                value={airAwal}
+                onChange={(e) => setAirAwal(Number(e.target.value))}
+                className="w-full text-xs p-3 rounded-xl border border-cream-300 bg-white"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-gray-600 block mb-1 flex items-center gap-1.5">
+                <Droplets className="w-3.5 h-3.5 text-blue-600" /> Meter air akhir (m³)
+              </label>
+              <input
+                type="number"
+                value={airAkhir}
+                onChange={(e) => setAirAkhir(Number(e.target.value))}
+                className="w-full text-xs p-3 rounded-xl border border-cream-300 bg-white"
+              />
+            </div>
+          </div>
+
+          {/* Electricity Meter */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="text-xs font-semibold text-gray-600 block mb-1 flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-amber-600" /> Meter listrik awal (kWh)
+              </label>
+              <input
+                type="number"
+                value={listrikAwal}
+                onChange={(e) => setListrikAwal(Number(e.target.value))}
+                className="w-full text-xs p-3 rounded-xl border border-cream-300 bg-white"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-gray-600 block mb-1 flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-amber-600" /> Meter listrik akhir (kWh)
+              </label>
+              <input
+                type="number"
+                value={listrikAkhir}
+                onChange={(e) => setListrikAkhir(Number(e.target.value))}
+                className="w-full text-xs p-3 rounded-xl border border-cream-300 bg-white"
+              />
+            </div>
+          </div>
+
+          {/* Unit Size & IPL Rate */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="text-xs font-semibold text-gray-600 block mb-1">Luas unit (m²)</label>
+              <input
+                type="number"
+                value={luasUnit}
+                onChange={(e) => setLuasUnit(Number(e.target.value))}
+                className="w-full text-xs p-3 rounded-xl border border-cream-300 bg-white"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-gray-600 block mb-1">
+                Tarif IPL per m² (Rp)
+              </label>
+              <input
+                type="number"
+                value={tarifIPL}
+                onChange={(e) => setTarifIPL(Number(e.target.value))}
+                className="w-full text-xs p-3 rounded-xl border border-cream-300 bg-white"
+              />
+            </div>
+          </div>
+
+          {/* Auto calculation info pill */}
+          <div className="p-3.5 bg-blue-50/70 border border-blue-200/70 rounded-2xl text-xs text-blue-900 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-blue-600" />
+            <span>
+              Pemakaian terhitung: <strong>air {pemakaianAir} m³</strong> ·{' '}
+              <strong>listrik {pemakaianListrik} kWh</strong>. Dihitung otomatis dari meter awal dan
+              akhir.
+            </span>
+          </div>
+        </div>
+
+        {/* Right: Hasil Perhitungan & Publish */}
+        <div className="bg-white p-6 rounded-3xl border border-cream-300 shadow-sm flex flex-col justify-between">
+          <div>
+            <h3 className="font-bold text-sm text-gray-900 mb-4">Hasil perhitungan</h3>
+
+            <div className="space-y-3 text-xs divide-y divide-cream-100">
+              <div className="flex justify-between items-center pb-2">
+                <span className="text-gray-500">IPL ({luasUnit} m²)</span>
+                <span className="font-bold text-gray-800">{formatRupiah(biayaIPL)}</span>
+              </div>
+              <div className="flex justify-between items-center py-2">
+                <span className="text-gray-500">Tagihan air</span>
+                <span className="font-bold text-gray-800">{formatRupiah(biayaAir)}</span>
+              </div>
+              <div className="flex justify-between items-center py-2">
+                <span className="text-gray-500">Tagihan listrik</span>
+                <span className="font-bold text-gray-800">{formatRupiah(biayaListrik)}</span>
+              </div>
+              <div className="flex justify-between items-center pt-3">
+                <span className="font-bold text-gray-700">Total tagihan unit</span>
+                <span className="text-lg font-extrabold text-[#8B6914]">
+                  {formatRupiah(totalTagihan)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2.5 pt-6">
+            <button
+              onClick={() => alert('Draf tagihan berhasil disimpan!')}
+              className="w-full py-2.5 bg-cream-100 hover:bg-cream-200/80 border border-cream-300 text-gray-700 font-semibold text-xs rounded-xl transition-colors"
+            >
+              Simpan draf
+            </button>
+            <button
+              onClick={handlePublish}
+              className="w-full py-2.5 bg-gradient-to-r from-[#8B6914] to-[#C4A265] text-white font-semibold text-xs rounded-xl shadow-md hover:shadow-lg transition-all active:scale-95 flex items-center justify-center gap-1.5"
+            >
+              <Send className="w-3.5 h-3.5" /> Terbitkan tagihan
+            </button>
+            <p className="text-[11px] text-gray-400 text-center mt-2">
+              Tagihan muncul di dashboard pemilik unit setelah diterbitkan
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

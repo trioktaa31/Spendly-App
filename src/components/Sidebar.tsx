@@ -59,21 +59,12 @@ export default function Sidebar() {
         </div>
       </div>
 
-      {/* App badge & Switch to Admin */}
-      <div className="px-5 mb-5 space-y-2">
-        <div className="flex items-center justify-between bg-cream-100 p-2.5 rounded-2xl border border-cream-300/60">
-          <div className="flex items-center gap-2">
-            <span className="w-7 h-7 bg-primary-600 text-white rounded-lg flex items-center justify-center font-bold text-xs shadow-sm">S</span>
-            <span className="font-semibold text-xs text-gray-800">Spendly Penghuni</span>
-          </div>
+      {/* App badge */}
+      <div className="px-6 mb-6">
+        <div className="flex items-center gap-2.5 bg-cream-100 px-3 py-2 rounded-xl">
+          <span className="w-7 h-7 bg-primary-600 text-white rounded-lg flex items-center justify-center font-bold text-xs">S</span>
+          <span className="font-semibold text-sm text-gray-700">Spendly</span>
         </div>
-        <Link
-          href="/admin"
-          className="flex items-center justify-between px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100/70 border border-amber-200/60 text-xs font-semibold text-amber-900 transition-colors"
-        >
-          <span>Buka Portal Admin</span>
-          <span className="text-[10px] bg-amber-200/80 px-1.5 py-0.5 rounded text-amber-900">Admin →</span>
-        </Link>
       </div>
 
       {/* Navigation */}

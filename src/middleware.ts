@@ -8,7 +8,9 @@ export async function middleware(request: NextRequest) {
 
   // If Supabase environment variables are missing, allow demo mode
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  const supabaseAnonKey =
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 
   if (!supabaseUrl || !supabaseAnonKey || supabaseUrl === 'your_supabase_project_url') {
     // Supabase not yet configured, allow navigation with demo support

@@ -102,21 +102,20 @@ export default function KelolaPengumumanPage() {
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-3 text-xs">
+                  <div className="flex items-center gap-2 text-xs">
                     <button
                       onClick={() => {
                         setTitle(item.title)
                         setContent(item.content)
                         setCategory(item.category)
                       }}
-                      className="text-gray-500 hover:text-primary-600 font-medium"
+                      className="px-2.5 py-1 bg-white border border-cream-300 rounded-lg text-gray-700 hover:bg-cream-100 font-semibold"
                     >
                       Edit
                     </button>
-                    <span className="text-gray-300">·</span>
                     <button
                       onClick={() => handleDelete(item.id)}
-                      className="text-red-500 hover:text-red-700 font-medium"
+                      className="px-2.5 py-1 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-lg font-semibold"
                     >
                       Hapus
                     </button>

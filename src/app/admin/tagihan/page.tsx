@@ -191,9 +191,8 @@ export default function KelolaTagihanPage() {
           <div className="p-3.5 bg-blue-50/70 border border-blue-200/70 rounded-2xl text-xs text-blue-900 flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-blue-600" />
             <span>
-              Pemakaian terhitung: <strong>air {pemakaianAir} m³</strong> ·{' '}
-              <strong>listrik {pemakaianListrik} kWh</strong>. Dihitung otomatis dari meter awal dan
-              akhir.
+              Pemakaian terhitung: <strong>air {pemakaianAir} m³</strong> dan{' '}
+              <strong>listrik {pemakaianListrik} kWh</strong> (dihitung otomatis dari meter awal dan akhir)
             </span>
           </div>
         </div>

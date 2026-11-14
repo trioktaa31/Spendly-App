@@ -150,12 +150,10 @@ export default function PaketPage() {
           </p>
         </div>
 
-        <button
-          onClick={() => setIsModalOpen(true)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[#8B6914] to-[#C4A265] text-white rounded-xl text-xs font-semibold hover:shadow-lg transition-all active:scale-95"
-        >
-          <Plus className="w-4 h-4" /> Simulasi Paket Tiba
-        </button>
+        <div className="flex items-center gap-2 text-xs font-semibold text-gray-500 bg-white px-3.5 py-2 rounded-xl border border-cream-300">
+          <Clock className="w-4 h-4 text-[#8B6914]" />
+          <span>Update Otomatis Concierge</span>
+        </div>
       </div>
 
       {/* Summary Highlights */}
@@ -336,117 +334,7 @@ export default function PaketPage() {
         </AnimatePresence>
       </div>
 
-      {/* SIMULASI PAKET TIBA MODAL */}
-      <AnimatePresence>
-        {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl relative border border-cream-300"
-            >
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="absolute right-5 top-5 p-2 rounded-full hover:bg-cream-100 text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-
-              <h3 className="text-xl font-bold text-gray-900 mb-1">Simulasi Paket / Pesanan Tiba</h3>
-              <p className="text-xs text-gray-500 mb-5">
-                Tambahkan simulasi paket atau pesanan makanan baru untuk unit {dummyResident.unit_number}
-              </p>
-
-              <form onSubmit={handleAddPackage} className="space-y-4">
-                <div>
-                  <label className="text-xs font-semibold text-gray-700 block mb-1">
-                    Jenis Kiriman
-                  </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { id: 'gofood', label: 'GoFood' },
-                      { id: 'shopeefood', label: 'ShopeeFood' },
-                      { id: 'paket', label: 'Paket Belanja' },
-                    ].map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setNewType(t.id as any)}
-                        className={`p-2.5 rounded-xl text-xs font-semibold border transition-all ${
-                          newType === t.id
-                            ? 'border-[#8B6914] bg-[#FDF8F0] text-[#8B6914] ring-1 ring-[#8B6914]'
-                            : 'border-cream-300 text-gray-600 bg-white'
-                        }`}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-gray-700 block mb-1">
-                    Nama Resto / Toko / Pengirim
-                  </label>
-                  <input
-                    type="text"
-                    value={newSender}
-                    onChange={(e) => setNewSender(e.target.value)}
-                    placeholder="Contoh: Chatime Central Park / JNE Express"
-                    required
-                    className="w-full text-xs p-3 rounded-xl border border-cream-300 bg-white focus:outline-none"
-                  />
-                </div>
-
-                {newType === 'paket' && (
-                  <div>
-                    <label className="text-xs font-semibold text-gray-700 block mb-1">
-                      Nomor Resi (Opsional)
-                    </label>
-                    <input
-                      type="text"
-                      value={newTracking}
-                      onChange={(e) => setNewTracking(e.target.value)}
-                      placeholder="Contoh: JNE0099881122"
-                      className="w-full text-xs p-3 rounded-xl border border-cream-300 bg-white focus:outline-none font-mono"
-                    />
-                  </div>
-                )}
-
-                <div>
-                  <label className="text-xs font-semibold text-gray-700 block mb-1">
-                    Catatan Driver / Kurir
-                  </label>
-                  <input
-                    type="text"
-                    value={newNotes}
-                    onChange={(e) => setNewNotes(e.target.value)}
-                    placeholder="Contoh: Driver menunggu di lobby tower A"
-                    className="w-full text-xs p-3 rounded-xl border border-cream-300 bg-white focus:outline-none"
-                  />
-                </div>
-
-                <div className="flex gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsModalOpen(false)}
-                    className="flex-1 py-3 text-xs font-semibold border border-cream-300 rounded-xl hover:bg-cream-50 text-gray-700"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    className="flex-1 py-3 text-xs font-semibold bg-gradient-to-r from-[#8B6914] to-[#C4A265] text-white rounded-xl hover:shadow-lg transition-all active:scale-95"
-                  >
-                    Simpan &amp; Notifikasikan
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      {/* End of Package List */}
     </div>
   )
 }

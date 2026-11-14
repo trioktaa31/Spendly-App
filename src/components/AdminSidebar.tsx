@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard,
   Building,
+  Package,
   Receipt,
   CheckSquare,
   Bell,
@@ -24,6 +25,7 @@ const adminNavItems = [
   { href: '/admin/unit', label: 'Data Unit', icon: Building },
   { href: '/admin/tagihan', label: 'Kelola Tagihan', icon: Receipt },
   { href: '/admin/verifikasi', label: 'Verifikasi', icon: CheckSquare, badge: '14' },
+  { href: '/admin/paket', label: 'Kelola Paket', icon: Package },
   { href: '/admin/pengumuman', label: 'Pengumuman', icon: Bell },
   { href: '/admin/laporan', label: 'Laporan', icon: BarChart3 },
 ]

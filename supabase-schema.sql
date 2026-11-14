@@ -3,7 +3,7 @@
 -- Supabase Database Schema
 -- ============================================
 
--- 1. Residents (Penghuni) table
+-- 1. Residents (Penghuni & Unit) table
 CREATE TABLE residents (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -12,10 +12,36 @@ CREATE TABLE residents (
   phone TEXT,
   unit_number TEXT NOT NULL,         -- e.g., "A-12/05"
   tower TEXT NOT NULL,                -- e.g., "Tower A"
-  unit_type TEXT NOT NULL,            -- e.g., "2 Kamar · 54 m²"
-  owner_name TEXT NOT NULL,           -- Pemilik
+  unit_type TEXT NOT NULL,            -- e.g., "2 Kamar, 54 m²"
+  owner_name TEXT NOT NULL,           -- Pemilik Sah (Pihak 1)
+  owner_nik TEXT,                     -- NIK KTP Pemilik
   management_company TEXT NOT NULL,   -- Pengelola, e.g., "PT Griya Mandiri"
   apartment_name TEXT DEFAULT 'Veloura Residence',
+
+  -- Status Okupansi & Rantai Kepenghunian (Pihak 1, 2, 3)
+  occupancy_type TEXT DEFAULT 'pemilik' CHECK (occupancy_type IN ('pemilik', 'sewa_pihak_2', 'subsewa_pihak_3')),
+  
+  -- Pihak ke-2 (Penyewa Utama)
+  party2_name TEXT,
+  party2_phone TEXT,
+  party2_nik TEXT,
+  party2_lease_period TEXT,
+  party2_has_permit BOOLEAN DEFAULT true,
+
+  -- Pihak ke-3 (Sub-sewa / Penghuni Riil)
+  party3_name TEXT,
+  party3_phone TEXT,
+  party3_nik TEXT,
+  party3_stay_period TEXT,
+  party3_has_permit BOOLEAN DEFAULT true,
+  party3_notes TEXT,
+
+  -- Data Operasional Apartemen
+  bill_responsible_party TEXT DEFAULT 'Pihak 1 (Pemilik)',
+  access_card_count INT DEFAULT 2,
+  parking_slot TEXT,
+  concierge_notes TEXT,
+
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );

@@ -187,57 +187,90 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* Perlu Tindakan Segera */}
+        {/* Perlu Tindakan Segera dengan Lampu Indikator Kelap-Kelip (Sign Interaktif) */}
         <div className="bg-white p-6 rounded-3xl border border-cream-300 shadow-sm flex flex-col justify-between">
           <div>
-            <h3 className="text-sm font-bold text-gray-900 mb-4">Tindakan prioritas</h3>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-bold text-gray-900">Tindakan prioritas</h3>
+                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold border border-amber-200">
+                  3 Perlu Respon
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-50 text-[10px] font-bold text-red-600 border border-red-200/80 shadow-2xs">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                </span>
+                <span>Sign Aktif</span>
+              </div>
+            </div>
+
             <div className="space-y-3.5">
-              {/* Item 1 */}
-              <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-amber-50/70 border border-amber-200/60">
+              {/* Item 1 - Kuning / Amber */}
+              <div className="group flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/70 hover:border-amber-400 hover:bg-amber-50 hover:shadow-sm hover:scale-[1.01] transition-all duration-200">
                 <div className="flex items-center gap-3">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 flex-shrink-0" />
+                  {/* Lampu Kelap-Kelip Amber */}
+                  <div className="relative flex h-3 w-3 flex-shrink-0">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-3 w-3 bg-amber-500 shadow-sm shadow-amber-500/50"></span>
+                  </div>
                   <div>
-                    <p className="text-xs font-bold text-gray-900">14 pembayaran baru</p>
+                    <p className="text-xs font-bold text-gray-900 group-hover:text-amber-950 transition-colors">
+                      14 pembayaran baru
+                    </p>
                     <p className="text-[11px] text-gray-500">Menunggu konfirmasi admin</p>
                   </div>
                 </div>
                 <Link
                   href="/admin/verifikasi"
-                  className="px-3 py-1.5 bg-[#8B6914] text-white text-xs font-semibold rounded-xl hover:bg-[#A88642] transition-colors"
+                  className="px-3 py-1.5 bg-[#8B6914] text-white text-xs font-semibold rounded-xl hover:bg-[#A88642] transition-all shadow-xs active:scale-95"
                 >
                   Cek
                 </Link>
               </div>
 
-              {/* Item 2 */}
-              <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-red-50/70 border border-red-200/60">
+              {/* Item 2 - Merah / Red Urgent */}
+              <div className="group flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-red-50/70 border border-red-200/70 hover:border-red-400 hover:bg-red-50 hover:shadow-sm hover:scale-[1.01] transition-all duration-200">
                 <div className="flex items-center gap-3">
-                  <span className="w-2.5 h-2.5 rounded-full bg-red-500 flex-shrink-0" />
+                  {/* Lampu Kelap-Kelip Merah */}
+                  <div className="relative flex h-3 w-3 flex-shrink-0">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-80"></span>
+                    <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500 shadow-sm shadow-red-500/50"></span>
+                  </div>
                   <div>
-                    <p className="text-xs font-bold text-gray-900">42 unit belum bayar</p>
+                    <p className="text-xs font-bold text-gray-900 group-hover:text-red-950 transition-colors">
+                      42 unit belum bayar
+                    </p>
                     <p className="text-[11px] text-gray-500">Mendekati jatuh tempo</p>
                   </div>
                 </div>
                 <Link
                   href="/admin/unit"
-                  className="px-3 py-1.5 bg-white border border-cream-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-cream-50 transition-colors"
+                  className="px-3 py-1.5 bg-white border border-red-200 text-red-700 text-xs font-semibold rounded-xl hover:bg-red-50 transition-all shadow-xs active:scale-95"
                 >
                   Buka
                 </Link>
               </div>
 
-              {/* Item 3 */}
-              <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-blue-50/70 border border-blue-200/60">
+              {/* Item 3 - Biru / Blue Info */}
+              <div className="group flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200/70 hover:border-blue-400 hover:bg-blue-50 hover:shadow-sm hover:scale-[1.01] transition-all duration-200">
                 <div className="flex items-center gap-3">
-                  <span className="w-2.5 h-2.5 rounded-full bg-blue-500 flex-shrink-0" />
+                  {/* Lampu Kelap-Kelip Biru */}
+                  <div className="relative flex h-3 w-3 flex-shrink-0">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-500 shadow-sm shadow-blue-500/50"></span>
+                  </div>
                   <div>
-                    <p className="text-xs font-bold text-gray-900">2 draf pengumuman</p>
+                    <p className="text-xs font-bold text-gray-900 group-hover:text-blue-950 transition-colors">
+                      2 draf pengumuman
+                    </p>
                     <p className="text-[11px] text-gray-500">Siap untuk diterbitkan</p>
                   </div>
                 </div>
                 <Link
                   href="/admin/pengumuman"
-                  className="px-3 py-1.5 bg-white border border-cream-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-cream-50 transition-colors"
+                  className="px-3 py-1.5 bg-white border border-blue-200 text-blue-700 text-xs font-semibold rounded-xl hover:bg-blue-50 transition-all shadow-xs active:scale-95"
                 >
                   Edit
                 </Link>
@@ -245,8 +278,15 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-cream-200 mt-4 text-[11px] text-gray-400">
-            Sinkronisasi otomatis dengan server Virtual Account bank
+          <div className="pt-4 border-t border-cream-200 mt-4 flex items-center justify-between text-[11px] text-gray-500">
+            <span className="flex items-center gap-1.5">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+              Sinkronisasi server bank aktif
+            </span>
+            <span className="font-mono text-[10px] text-gray-400">Live VA</span>
           </div>
         </div>
       </div>

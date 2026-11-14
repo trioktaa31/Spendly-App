@@ -8,7 +8,7 @@ export const dummyResident = {
   phone: '081234567890',
   unit_number: 'A-12/05',
   tower: 'Tower A',
-  unit_type: '2 Kamar · 54 m²',
+  unit_type: '2 Kamar (54 m²)',
   owner_name: 'Kytto',
   management_company: 'PT Griya Mandiri',
   apartment_name: 'Veloura Residence',

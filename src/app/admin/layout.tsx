@@ -12,7 +12,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
               <span className="text-xs font-semibold text-gray-500">
-                Sistem Pengelola Gedung · Veloura Residence
+                Sistem Pengelola Gedung - Veloura Residence
               </span>
             </div>
             <p className="text-xs text-gray-400 mt-0.5">

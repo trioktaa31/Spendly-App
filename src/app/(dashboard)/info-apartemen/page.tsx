@@ -26,25 +26,25 @@ import { formatShortDate } from '@/lib/utils'
 const facilities = [
   {
     name: 'Kolam Renang Olympic & Jacuzzi',
-    desc: 'Lantai 5 · Buka 06:00 - 21:00 WIB',
+    desc: 'Lantai 5 (Buka 06:00 - 21:00 WIB)',
     image: 'https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?auto=format&fit=crop&w=600&q=80',
     tag: 'Fasilitas Air',
   },
   {
     name: 'Fitness & Gym Center',
-    desc: 'Lantai 5 · Buka 06:00 - 22:00 WIB',
+    desc: 'Lantai 5 (Buka 06:00 - 22:00 WIB)',
     image: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=600&q=80',
     tag: 'Kebugaran',
   },
   {
     name: 'Rooftop Sky Garden & Lounge',
-    desc: 'Lantai 32 · Buka 07:00 - 22:00 WIB',
+    desc: 'Lantai 32 (Buka 07:00 - 22:00 WIB)',
     image: 'https://images.unsplash.com/photo-1519999482648-25049ddd37b1?auto=format&fit=crop&w=600&q=80',
     tag: 'Pemandangan Kota',
   },
   {
     name: 'Lobby & Concierge Resepsionis',
-    desc: 'Lantai Ground · Layanan 24 Jam',
+    desc: 'Lantai Ground (Layanan 24 Jam)',
     image: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=80',
     tag: 'Layanan 24 Jam',
   },
@@ -121,7 +121,7 @@ export default function InfoApartemenPage() {
           </div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-white">Veloura Residence Jakarta</h1>
           <p className="text-stone-300 text-xs md:text-sm mt-1 flex items-center gap-1.5">
-            <MapPin className="w-3.5 h-3.5 text-[#C4A265]" /> Jl. Jend. Sudirman Kav. 52-53, Jakarta Selatan · Pengelola: {dummyResident.management_company}
+            <MapPin className="w-3.5 h-3.5 text-[#C4A265]" /> Jl. Jend. Sudirman Kav. 52-53, Jakarta Selatan, Pengelola: {dummyResident.management_company}
           </p>
         </div>
       </div>

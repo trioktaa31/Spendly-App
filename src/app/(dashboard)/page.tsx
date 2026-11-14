@@ -72,7 +72,7 @@ export default function DashboardPage() {
               {formatRupiah(totalTagihan)}
             </h2>
             <p className="text-stone-300 text-xs md:text-sm mb-6">
-              Jatuh tempo 20 November 2026 · {unpaidBills.length} tagihan belum dibayar
+              Jatuh tempo 20 November 2026 - {unpaidBills.length} tagihan belum dibayar
             </p>
             <Link
               href="/tagihan"
@@ -98,7 +98,7 @@ export default function DashboardPage() {
               </div>
               <div>
                 <h3 className="font-bold text-gray-900 text-base">Informasi unit</h3>
-                <p className="text-[11px] text-gray-500">Veloura Residence · Tower A</p>
+                <p className="text-[11px] text-gray-500">Veloura Residence - Tower A</p>
               </div>
             </div>
 
@@ -136,7 +136,7 @@ export default function DashboardPage() {
             </div>
             <div className="text-[11px] leading-tight text-gray-600">
               <span className="font-semibold text-gray-900 block">Unit Siap Huni</span>
-              Lantai 12 · City View Hadap Timur
+              Lantai 12, City View Hadap Timur
             </div>
           </div>
         </motion.div>

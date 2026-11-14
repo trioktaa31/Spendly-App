@@ -255,7 +255,7 @@ export default function LoginPage() {
                 onClick={() => handleQuickDemo('resident')}
                 className="w-full py-3 bg-gradient-to-r from-[#8B6914] to-[#C4A265] text-white rounded-xl text-xs font-bold shadow-md hover:shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2"
               >
-                <span>Masuk sebagai Penghuni (Okta · Unit A-12/05)</span>
+                <span>Masuk sebagai Penghuni (Okta - Unit A-12/05)</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             ) : (

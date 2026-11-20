@@ -27,6 +27,8 @@ import {
   MessageSquareWarning,
   Check,
   RotateCcw,
+  CheckCheck,
+  PowerOff,
 } from 'lucide-react'
 import {
   dummyRevenue6Months,
@@ -39,28 +41,79 @@ export default function AdminDashboardPage() {
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [showAlertBanner, setShowAlertBanner] = useState(true)
 
-  // State untuk tunggakan — bisa disimulasikan lunas (0) agar user bisa menguji lampu mati
+  // State dinamis untuk 4 item tindakan prioritas
+  const [paymentCount, setPaymentCount] = useState<number>(14)
   const [unpaidCount, setUnpaidCount] = useState<number>(42)
+  const [draftCount, setDraftCount] = useState<number>(2)
+  const [complaintCount, setComplaintCount] = useState<number>(2)
 
-  // Cek localStorage saat mount jika user sebelumnya sudah mensimulasikan
+  // Cek localStorage saat mount
   useEffect(() => {
-    const saved = localStorage.getItem('spendly_unpaid_count')
-    if (saved !== null) {
-      setUnpaidCount(Number(saved))
-    }
+    const savedUnpaid = localStorage.getItem('spendly_unpaid_count')
+    if (savedUnpaid !== null) setUnpaidCount(Number(savedUnpaid))
+
+    const savedPayment = localStorage.getItem('spendly_payment_count')
+    if (savedPayment !== null) setPaymentCount(Number(savedPayment))
+
+    const savedDraft = localStorage.getItem('spendly_draft_count')
+    if (savedDraft !== null) setDraftCount(Number(savedDraft))
+
+    const savedComplaint = localStorage.getItem('spendly_complaint_count')
+    if (savedComplaint !== null) setComplaintCount(Number(savedComplaint))
   }, [])
 
-  const handleToggleTunggakan = () => {
-    if (unpaidCount > 0) {
-      setUnpaidCount(0)
-      localStorage.setItem('spendly_unpaid_count', '0')
-      setToastMessage('Semua tunggakan (42 unit) berhasil ditandai lunas. Lampu indikator penunggak otomatis dimatikan.')
-    } else {
-      setUnpaidCount(42)
-      localStorage.setItem('spendly_unpaid_count', '42')
-      setToastMessage('Status tunggakan dikembalikan ke 42 unit. Lampu peringatan aktif kembali.')
-    }
+  // Fungsi untuk menyelesaikan SEMUA tindakan sekaligus (nonaktifkan seluruh fungsi sign & lampu)
+  const handleCompleteAll = () => {
+    setPaymentCount(0)
+    setUnpaidCount(0)
+    setDraftCount(0)
+    setComplaintCount(0)
+    localStorage.setItem('spendly_payment_count', '0')
+    localStorage.setItem('spendly_unpaid_count', '0')
+    localStorage.setItem('spendly_draft_count', '0')
+    localStorage.setItem('spendly_complaint_count', '0')
+    setToastMessage('Semua tindakan prioritas telah diselesaikan. Seluruh lampu dan fungsi sign telah dinonaktifkan.')
     setTimeout(() => setToastMessage(null), 4000)
+  }
+
+  // Fungsi untuk mengaktifkan kembali semua data semula
+  const handleResetAll = () => {
+    setPaymentCount(14)
+    setUnpaidCount(42)
+    setDraftCount(2)
+    setComplaintCount(2)
+    localStorage.removeItem('spendly_payment_count')
+    localStorage.removeItem('spendly_unpaid_count')
+    localStorage.removeItem('spendly_draft_count')
+    localStorage.removeItem('spendly_complaint_count')
+    setToastMessage('Semua tindakan prioritas diaktifkan kembali.')
+    setTimeout(() => setToastMessage(null), 4000)
+  }
+
+  // Toggle individu untuk tiap item
+  const handleToggleItem = (id: string) => {
+    if (id === 'payment') {
+      const next = paymentCount > 0 ? 0 : 14
+      setPaymentCount(next)
+      localStorage.setItem('spendly_payment_count', String(next))
+      setToastMessage(next === 0 ? '14 pembayaran diverifikasi. Lampu konfirmasi nonaktif.' : '14 pembayaran baru diaktifkan kembali.')
+    } else if (id === 'unpaid') {
+      const next = unpaidCount > 0 ? 0 : 42
+      setUnpaidCount(next)
+      localStorage.setItem('spendly_unpaid_count', String(next))
+      setToastMessage(next === 0 ? 'Semua unit ditandai lunas. Lampu penunggak nonaktif.' : '42 unit belum bayar diaktifkan kembali.')
+    } else if (id === 'draft') {
+      const next = draftCount > 0 ? 0 : 2
+      setDraftCount(next)
+      localStorage.setItem('spendly_draft_count', String(next))
+      setToastMessage(next === 0 ? 'Draf pengumuman telah diterbitkan. Lampu draf nonaktif.' : '2 draf pengumuman diaktifkan kembali.')
+    } else if (id === 'complaint') {
+      const next = complaintCount > 0 ? 0 : 2
+      setComplaintCount(next)
+      localStorage.setItem('spendly_complaint_count', String(next))
+      setToastMessage(next === 0 ? 'Semua pengaduan selesai ditangani. Lampu pengaduan nonaktif.' : '2 pengaduan baru diaktifkan kembali.')
+    }
+    setTimeout(() => setToastMessage(null), 3500)
   }
 
   const handleBroadcastReminder = () => {
@@ -72,26 +125,25 @@ export default function AdminDashboardPage() {
     setTimeout(() => setToastMessage(null), 4000)
   }
 
-  // Hitung pengaduan baru yang belum ditangani
-  const newComplaintsCount = dummyComplaints.filter((c) => c.status === 'baru').length
-
-  // Data item Tindakan Prioritas — jika count = 0, lampu otomatis MATI total (titik abu-abu statis)
+  // Konfigurasi 4 item Tindakan Prioritas
   const priorityItems = [
     {
       id: 'payment',
-      count: 14,
-      label: '14 pembayaran baru',
-      emptyLabel: 'Semua pembayaran terkonfirmasi',
+      count: paymentCount,
+      label: `${paymentCount} pembayaran baru`,
+      emptyLabel: 'Semua pembayaran terverifikasi',
       desc: 'Menunggu konfirmasi admin',
-      emptyDesc: 'Tidak ada pembayaran tertunda',
+      emptyDesc: 'Fungsi dinonaktifkan (selesai)',
       href: '/admin/verifikasi',
       btnLabel: 'Cek',
       btnStyle: 'bg-[#8B6914] text-white hover:bg-[#A88642]',
-      bgRow: 'bg-amber-50/70 border-amber-200/70 hover:border-amber-400 hover:bg-amber-50',
+      bgRow: paymentCount > 0
+        ? 'bg-amber-50/70 border-amber-200/70 hover:border-amber-400 hover:bg-amber-50'
+        : 'bg-gray-50/70 border-gray-200/80 opacity-70',
       dotColor: 'bg-amber-500',
       glowColor: 'shadow-amber-500/40',
       beaconClass: 'beacon-amber',
-      hoverText: 'group-hover:text-amber-950',
+      hoverText: paymentCount > 0 ? 'group-hover:text-amber-950' : 'text-gray-500',
     },
     {
       id: 'unpaid',
@@ -99,53 +151,58 @@ export default function AdminDashboardPage() {
       label: `${unpaidCount} unit belum bayar`,
       emptyLabel: 'Semua unit sudah lunas',
       desc: 'Mendekati jatuh tempo',
-      emptyDesc: '0 unit menunggak (Lampu nonaktif)',
+      emptyDesc: 'Fungsi dinonaktifkan (selesai)',
       href: '/admin/unit',
       btnLabel: 'Buka',
       btnStyle: 'bg-white border border-red-200 text-red-700 hover:bg-red-50',
       bgRow: unpaidCount > 0
         ? 'bg-red-50/70 border-red-200/70 hover:border-red-400 hover:bg-red-50'
-        : 'bg-emerald-50/40 border-emerald-200/60 hover:bg-emerald-50',
+        : 'bg-gray-50/70 border-gray-200/80 opacity-70',
       dotColor: 'bg-red-500',
       glowColor: 'shadow-red-500/40',
       beaconClass: 'beacon-red',
-      hoverText: unpaidCount > 0 ? 'group-hover:text-red-950' : 'group-hover:text-emerald-950',
+      hoverText: unpaidCount > 0 ? 'group-hover:text-red-950' : 'text-gray-500',
     },
     {
       id: 'draft',
-      count: 2,
-      label: '2 draf pengumuman',
+      count: draftCount,
+      label: `${draftCount} draf pengumuman`,
       emptyLabel: 'Semua pengumuman terbit',
       desc: 'Siap untuk diterbitkan',
-      emptyDesc: 'Tidak ada draf tertunda',
+      emptyDesc: 'Fungsi dinonaktifkan (selesai)',
       href: '/admin/pengumuman',
       btnLabel: 'Edit',
       btnStyle: 'bg-white border border-blue-200 text-blue-700 hover:bg-blue-50',
-      bgRow: 'bg-blue-50/70 border-blue-200/70 hover:border-blue-400 hover:bg-blue-50',
+      bgRow: draftCount > 0
+        ? 'bg-blue-50/70 border-blue-200/70 hover:border-blue-400 hover:bg-blue-50'
+        : 'bg-gray-50/70 border-gray-200/80 opacity-70',
       dotColor: 'bg-blue-500',
       glowColor: 'shadow-blue-500/40',
       beaconClass: 'beacon-blue',
-      hoverText: 'group-hover:text-blue-950',
+      hoverText: draftCount > 0 ? 'group-hover:text-blue-950' : 'text-gray-500',
     },
     {
       id: 'complaint',
-      count: newComplaintsCount,
-      label: `${newComplaintsCount} pengaduan baru`,
+      count: complaintCount,
+      label: `${complaintCount} pengaduan baru`,
       emptyLabel: 'Semua pengaduan selesai',
       desc: 'Perlu ditangani segera',
-      emptyDesc: 'Seluruh tiket telah diproses',
+      emptyDesc: 'Fungsi dinonaktifkan (selesai)',
       href: '/admin/pengaduan',
       btnLabel: 'Tangani',
       btnStyle: 'bg-white border border-orange-200 text-orange-700 hover:bg-orange-50',
-      bgRow: 'bg-orange-50/70 border-orange-200/70 hover:border-orange-400 hover:bg-orange-50',
+      bgRow: complaintCount > 0
+        ? 'bg-orange-50/70 border-orange-200/70 hover:border-orange-400 hover:bg-orange-50'
+        : 'bg-gray-50/70 border-gray-200/80 opacity-70',
       dotColor: 'bg-orange-500',
       glowColor: 'shadow-orange-500/40',
       beaconClass: 'beacon-orange',
-      hoverText: 'group-hover:text-orange-950',
+      hoverText: complaintCount > 0 ? 'group-hover:text-orange-950' : 'text-gray-500',
     },
   ]
 
   const activeCount = priorityItems.filter((i) => i.count > 0).length
+  const isAllCompleted = activeCount === 0
 
   // Nilai dinamis untuk kartu ringkasan
   const totalTunggakanNominal = unpaidCount > 0 ? 113650000 : 0
@@ -155,35 +212,39 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-6 max-w-7xl pb-16">
-      {/* Title & Action Buttons */}
+      {/* Title & Top Action Bar */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Dashboard Pengelola</h1>
           <p className="text-xs text-gray-500 mt-0.5">
-            Laporan penerimaan iuran dan status pembayaran unit bulan November 2026
+            Laporan penerimaan iuran dan status operasional unit bulan November 2026
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Tombol Simulasi Tunggakan Selesai / Reset */}
+          {/* Tombol Utama: Selesaikan Semua / Aktifkan Kembali */}
           <button
-            onClick={handleToggleTunggakan}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all shadow-xs active:scale-95 ${
-              unpaidCount === 0
-                ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                : 'bg-white border border-gray-300 hover:bg-gray-50 text-gray-700'
+            onClick={isAllCompleted ? handleResetAll : handleCompleteAll}
+            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shadow-xs active:scale-95 ${
+              isAllCompleted
+                ? 'bg-gray-800 hover:bg-gray-900 text-white'
+                : 'bg-emerald-600 hover:bg-emerald-700 text-white'
             }`}
-            title="Klik untuk menguji kondisi semua tunggakan selesai (lampu mati) atau reset kembali"
+            title={
+              isAllCompleted
+                ? 'Klik untuk mengaktifkan kembali semua data simulasi'
+                : 'Klik untuk menyelesaikan semua tindakan dan menonaktifkan seluruh lampu sign'
+            }
           >
-            {unpaidCount === 0 ? (
+            {isAllCompleted ? (
               <>
                 <RotateCcw className="w-3.5 h-3.5" />
-                Reset Tunggakan (42 Unit)
+                Aktifkan Kembali Semua Tindakan
               </>
             ) : (
               <>
-                <Check className="w-3.5 h-3.5 text-emerald-600" />
-                Simulasi Semua Lunas (0 Unit)
+                <CheckCheck className="w-3.5 h-3.5" />
+                Selesaikan Semua Tindakan
               </>
             )}
           </button>
@@ -285,10 +346,10 @@ export default function AdminDashboardPage() {
                 </Link>
               ) : (
                 <button
-                  onClick={handleToggleTunggakan}
+                  onClick={() => handleToggleItem('unpaid')}
                   className="flex-1 md:flex-none px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl text-center transition-colors whitespace-nowrap shadow-sm"
                 >
-                  Reset Simulasi
+                  Reset Status Unit
                 </button>
               )}
               <button
@@ -322,20 +383,38 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Card 3: Menunggu Verifikasi */}
-        <div className="bg-white p-5 rounded-2xl border border-amber-300/60 bg-amber-50/20 shadow-sm">
-          <span className="text-xs font-semibold text-amber-800 block mb-1">
-            Menunggu konfirmasi
-          </span>
-          <p className="text-xl font-bold text-amber-900">14 transaksi</p>
-          <p className="text-xs text-amber-700 font-medium mt-2">Perlu diverifikasi hari ini</p>
-        </div>
-
-        {/* Card 4: Tunggakan — berubah hijau jika 0 */}
         <div
           className={`bg-white p-5 rounded-2xl border shadow-sm transition-colors ${
-            unpaidCount > 0
-              ? 'border-red-200 bg-red-50/20'
-              : 'border-emerald-200 bg-emerald-50/20'
+            paymentCount > 0 ? 'border-amber-300/60 bg-amber-50/20' : 'border-gray-200 bg-gray-50/20'
+          }`}
+        >
+          <span
+            className={`text-xs font-semibold block mb-1 ${
+              paymentCount > 0 ? 'text-amber-800' : 'text-gray-500'
+            }`}
+          >
+            Menunggu konfirmasi
+          </span>
+          <p
+            className={`text-xl font-bold ${
+              paymentCount > 0 ? 'text-amber-900' : 'text-gray-700'
+            }`}
+          >
+            {paymentCount} transaksi
+          </p>
+          <p
+            className={`text-xs font-medium mt-2 ${
+              paymentCount > 0 ? 'text-amber-700' : 'text-gray-400'
+            }`}
+          >
+            {paymentCount > 0 ? 'Perlu diverifikasi hari ini' : 'Semua transaksi selesai diverifikasi'}
+          </p>
+        </div>
+
+        {/* Card 4: Tunggakan */}
+        <div
+          className={`bg-white p-5 rounded-2xl border shadow-sm transition-colors ${
+            unpaidCount > 0 ? 'border-red-200 bg-red-50/20' : 'border-emerald-200 bg-emerald-50/20'
           }`}
         >
           <span
@@ -399,24 +478,35 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* Perlu Tindakan Segera dengan Lampu Indikator Biasa (Halus & Elegan) */}
-        <div className="bg-white p-6 rounded-3xl border border-cream-300 shadow-sm flex flex-col justify-between">
+        {/* WIDGET TINDAKAN PRIORITAS — FUNGSI DINONAKTIFKAN JIKA SUDAH DISELESAIKAN SEMUANYA */}
+        <div
+          className={`bg-white p-6 rounded-3xl border shadow-sm flex flex-col justify-between transition-all duration-300 ${
+            isAllCompleted ? 'border-gray-200 bg-gray-50/30' : 'border-cream-300'
+          }`}
+        >
           <div>
+            {/* Header Bagian Tindakan Prioritas */}
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-gray-900">Tindakan prioritas</h3>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                    activeCount > 0
-                      ? 'bg-amber-100 text-amber-800 border-amber-200'
-                      : 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                <h3
+                  className={`text-sm font-bold transition-colors ${
+                    isAllCompleted ? 'text-gray-500' : 'text-gray-900'
                   }`}
                 >
-                  {activeCount > 0 ? `${activeCount} Perlu Respon` : 'Semua Terkendali'}
+                  Tindakan prioritas
+                </h3>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors ${
+                    activeCount > 0
+                      ? 'bg-amber-100 text-amber-800 border-amber-200'
+                      : 'bg-gray-100 text-gray-500 border-gray-200'
+                  }`}
+                >
+                  {activeCount > 0 ? `${activeCount} Perlu Respon` : '0 Perlu Respon'}
                 </span>
               </div>
 
-              {/* Status Lampu Sign Keseluruhan */}
+              {/* Status Sign: AKTIF vs NONAKTIF TOTAL */}
               {activeCount > 0 ? (
                 <div className="sign-pulse flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-50 text-[10px] font-bold text-red-600 border border-red-200/80 shadow-2xs">
                   <span className="relative flex h-2 w-2">
@@ -426,100 +516,138 @@ export default function AdminDashboardPage() {
                   <span>Sign Aktif</span>
                 </div>
               ) : (
-                <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gray-50 text-[10px] font-bold text-gray-500 border border-gray-200">
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-gray-300"></span>
+                /* FUNGSI DINONAKTIFKAN: Sign Nonaktif abu-abu tanpa animasi */
+                <div
+                  className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gray-100 text-[10px] font-bold text-gray-500 border border-gray-300"
+                  title="Seluruh tindakan selesai — fungsi sign dinonaktifkan"
+                >
+                  <PowerOff className="w-2.5 h-2.5 text-gray-400" />
                   <span>Sign Nonaktif</span>
                 </div>
               )}
             </div>
 
-            <div className="space-y-3.5">
-              {priorityItems.map((item) => (
-                <div
-                  key={item.id}
-                  className={`group flex items-center justify-between gap-3 p-3.5 rounded-2xl border hover:shadow-sm hover:scale-[1.01] transition-all duration-200 ${item.bgRow}`}
-                >
-                  <div className="flex items-center gap-3">
-                    {/* Lampu Kelap-Kelip — MATI TOTAL jika count = 0 */}
-                    <div className="relative flex h-3 w-3 flex-shrink-0">
-                      {item.count > 0 ? (
-                        <>
-                          <span
-                            className={`${item.beaconClass} absolute inline-flex h-full w-full rounded-full ${item.dotColor} opacity-75`}
-                          ></span>
-                          <span
-                            className={`relative inline-flex rounded-full h-3 w-3 ${item.dotColor} shadow-sm ${item.glowColor}`}
-                          ></span>
-                        </>
-                      ) : (
-                        /* LAMPU MATI: Titik abu-abu statis tanpa kelap-kelip */
-                        <span
-                          className="relative inline-flex rounded-full h-3 w-3 bg-gray-300"
-                          title="Lampu mati (semua selesai)"
-                        ></span>
-                      )}
-                    </div>
-                    <div>
-                      <p className={`text-xs font-bold text-gray-900 ${item.hoverText} transition-colors`}>
-                        {item.count > 0 ? item.label : item.emptyLabel}
-                      </p>
-                      <p className="text-[11px] text-gray-500">
-                        {item.count > 0 ? item.desc : item.emptyDesc}
-                      </p>
-                    </div>
-                  </div>
+            {/* Banner Khusus Saat Semua Selesai */}
+            {isAllCompleted && (
+              <div className="mb-3.5 p-2.5 rounded-xl bg-gray-100 border border-gray-200 text-center">
+                <p className="text-[11px] font-semibold text-gray-600 flex items-center justify-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  Semua tindakan selesai — seluruh fungsi indikator dinonaktifkan
+                </p>
+              </div>
+            )}
 
-                  <div className="flex items-center gap-1.5">
-                    {/* Khusus row penunggak: Tombol langsung lunaskan/reset untuk pengujian */}
-                    {item.id === 'unpaid' && (
+            {/* List 4 Tindakan Prioritas */}
+            <div className="space-y-3.5">
+              {priorityItems.map((item) => {
+                const isItemDone = item.count === 0
+
+                return (
+                  <div
+                    key={item.id}
+                    className={`group flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition-all duration-200 ${
+                      item.bgRow
+                    } ${isItemDone ? 'cursor-default' : 'hover:shadow-sm hover:scale-[1.01]'}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      {/* Lampu Indikator: MATI / NONAKTIF jika item.count === 0 */}
+                      <div className="relative flex h-3 w-3 flex-shrink-0">
+                        {!isItemDone ? (
+                          <>
+                            <span
+                              className={`${item.beaconClass} absolute inline-flex h-full w-full rounded-full ${item.dotColor} opacity-75`}
+                            ></span>
+                            <span
+                              className={`relative inline-flex rounded-full h-3 w-3 ${item.dotColor} shadow-sm ${item.glowColor}`}
+                            ></span>
+                          </>
+                        ) : (
+                          /* LAMPU PADAM: Titik abu-abu statis tanpa kelap-kelip */
+                          <span
+                            className="relative inline-flex rounded-full h-3 w-3 bg-gray-300"
+                            title="Lampu mati (telah diselesaikan)"
+                          ></span>
+                        )}
+                      </div>
+
+                      <div>
+                        <p
+                          className={`text-xs font-bold transition-colors ${
+                            !isItemDone ? 'text-gray-900 ' + item.hoverText : 'text-gray-400'
+                          }`}
+                        >
+                          {!isItemDone ? item.label : item.emptyLabel}
+                        </p>
+                        <p className={`text-[11px] ${!isItemDone ? 'text-gray-500' : 'text-gray-400'}`}>
+                          {!isItemDone ? item.desc : item.emptyDesc}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {/* Tombol Toggle Individu untuk pengujian */}
                       <button
                         onClick={(e) => {
                           e.stopPropagation()
-                          handleToggleTunggakan()
+                          handleToggleItem(item.id)
                         }}
-                        className={`px-2 py-1 text-[10px] font-semibold rounded-lg transition-all ${
-                          unpaidCount > 0
-                            ? 'bg-red-100 hover:bg-red-200 text-red-700'
-                            : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'
+                        className={`p-1.5 rounded-lg text-[10px] font-semibold transition-all ${
+                          !isItemDone
+                            ? 'bg-black/5 hover:bg-black/10 text-gray-600'
+                            : 'bg-gray-200 hover:bg-gray-300 text-gray-500'
                         }`}
                         title={
-                          unpaidCount > 0
-                            ? 'Klik untuk simulasi pelunasan (lampu padam)'
-                            : 'Klik untuk mengembalikan status 42 unit'
+                          !isItemDone
+                            ? `Tandai ${item.id} selesai (matikan lampu)`
+                            : `Aktifkan kembali ${item.id}`
                         }
                       >
-                        {unpaidCount > 0 ? 'Lunaskan' : 'Reset'}
+                        {!isItemDone ? <Check className="w-3 h-3" /> : <RotateCcw className="w-3 h-3" />}
                       </button>
-                    )}
 
-                    {item.count > 0 ? (
-                      <Link
-                        href={item.href}
-                        className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all shadow-xs active:scale-95 ${item.btnStyle}`}
-                      >
-                        {item.btnLabel}
-                      </Link>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 bg-emerald-100/80 rounded-xl">
-                        <Check className="w-3 h-3" />
-                        Selesai
-                      </span>
-                    )}
+                      {/* Tombol Aksi: AKTIF vs NONAKTIF */}
+                      {!isItemDone ? (
+                        <Link
+                          href={item.href}
+                          className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all shadow-xs active:scale-95 ${item.btnStyle}`}
+                        >
+                          {item.btnLabel}
+                        </Link>
+                      ) : (
+                        /* FUNGSI TOMBOL DINONAKTIFKAN */
+                        <span
+                          className="px-2.5 py-1 text-[11px] font-semibold text-gray-400 bg-gray-200/60 rounded-xl cursor-not-allowed select-none border border-gray-200"
+                          title="Fungsi dinonaktifkan karena tugas telah selesai"
+                        >
+                          Nonaktif
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           </div>
 
+          {/* Footer Card Tindakan Prioritas */}
           <div className="pt-4 border-t border-cream-200 mt-4 flex items-center justify-between text-[11px] text-gray-500">
-            <span className="flex items-center gap-1.5">
-              <span className="relative flex h-2 w-2">
-                <span className="beacon-emerald absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            {!isAllCompleted ? (
+              <span className="flex items-center gap-1.5">
+                <span className="relative flex h-2 w-2">
+                  <span className="beacon-emerald absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </span>
+                Sinkronisasi server bank aktif
               </span>
-              Sinkronisasi server bank aktif
+            ) : (
+              <span className="flex items-center gap-1.5 text-gray-400">
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-gray-300"></span>
+                Sistem siaga (semua fungsi nonaktif)
+              </span>
+            )}
+            <span className={`font-mono text-[10px] ${!isAllCompleted ? 'text-gray-400' : 'text-gray-300'}`}>
+              {!isAllCompleted ? 'Live VA' : 'Standby'}
             </span>
-            <span className="font-mono text-[10px] text-gray-400">Live VA</span>
           </div>
         </div>
       </div>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
 import {
@@ -19,8 +19,11 @@ import {
   MessageSquare,
   HelpCircle,
   ExternalLink,
+  Flame,
+  User,
 } from 'lucide-react'
 import { dummyAnnouncements, dummyResident } from '@/lib/dummy-data'
+import { dummyComplaints } from '@/lib/dummy-admin-data'
 import { formatShortDate } from '@/lib/utils'
 
 const facilities = [
@@ -54,8 +57,27 @@ export default function InfoApartemenPage() {
   const [activeCategory, setActiveCategory] = useState<string>('all')
   const [ticketSubject, setTicketSubject] = useState('')
   const [ticketDescription, setTicketDescription] = useState('')
-  const [ticketCategory, setTicketCategory] = useState('listrik')
+  const [ticketCategory, setTicketCategory] = useState('air')
   const [ticketSuccess, setTicketSuccess] = useState(false)
+  const [myComplaints, setMyComplaints] = useState<any[]>([])
+
+  // Sinkronisasi otomatis daftar pengaduan unit Okta (A-12/05)
+  const loadComplaints = () => {
+    const saved = localStorage.getItem('spendly_complaints')
+    const all = saved ? JSON.parse(saved) : dummyComplaints
+    // Filter khusus pengaduan untuk unit A-12/05 (Okta)
+    setMyComplaints(all.filter((c: any) => c.unit === 'A-12/05'))
+  }
+
+  useEffect(() => {
+    loadComplaints()
+    window.addEventListener('storage', loadComplaints)
+    window.addEventListener('focus', loadComplaints)
+    return () => {
+      window.removeEventListener('storage', loadComplaints)
+      window.removeEventListener('focus', loadComplaints)
+    }
+  }, [])
 
   const filteredAnnouncements = dummyAnnouncements.filter((ann) => {
     if (activeCategory === 'all') return true
@@ -65,12 +87,46 @@ export default function InfoApartemenPage() {
   const handleSendTicket = (e: React.FormEvent) => {
     e.preventDefault()
     if (!ticketSubject || !ticketDescription) return
+
+    const categoryMap: Record<string, string> = {
+      listrik: 'electricity',
+      air: 'plumbing',
+      ac: 'ac',
+      lainnya: 'facility',
+    }
+
+    const saved = localStorage.getItem('spendly_complaints')
+    const currentList = saved ? JSON.parse(saved) : dummyComplaints
+
+    const newTicket = {
+      id: `c-${Date.now()}`,
+      ticketNumber: `TKT-2026-0${82 + currentList.length}`,
+      unit: 'A-12/05',
+      tower: 'Tower A',
+      residentName: 'Okta',
+      residentPhone: '0812-3456-7891',
+      occupancyRole: 'Pemilik (Pihak 1)',
+      category: categoryMap[ticketCategory] || 'facility',
+      title: ticketSubject,
+      description: ticketDescription,
+      priority: 'tinggi',
+      status: 'baru',
+      createdAt: 'Hari ini, baru saja',
+      assignedTechnician: 'Belum Ditugaskan',
+      notes: 'Laporan dikirim langsung oleh penghuni dari portal resident.',
+    }
+
+    const updated = [newTicket, ...currentList]
+    localStorage.setItem('spendly_complaints', JSON.stringify(updated))
+    localStorage.setItem('spendly_complaint_count', String(updated.filter((c: any) => c.status === 'baru').length))
+
+    setMyComplaints(updated.filter((c: any) => c.unit === 'A-12/05'))
     setTicketSuccess(true)
     setTimeout(() => {
       setTicketSubject('')
       setTicketDescription('')
       setTicketSuccess(false)
-    }, 3000)
+    }, 3500)
   }
 
   const getCategoryBadge = (cat: string) => {
@@ -284,6 +340,73 @@ export default function InfoApartemenPage() {
             ))}
           </AnimatePresence>
         </div>
+      </div>
+
+      {/* Status Pengaduan Unit Saya (A-12/05) */}
+      <div className="glass-card p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-[#8B6914]" /> Status Pengaduan Unit {dummyResident.unit_number}
+            </h3>
+            <p className="text-xs text-gray-500">
+              Pantau progres penanganan kerusakan dan kunjungan teknisi dari manajemen pengelola.
+            </p>
+          </div>
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-cream-100 text-[#8B6914] border border-cream-300">
+            {myComplaints.length} Laporan
+          </span>
+        </div>
+
+        {myComplaints.length === 0 ? (
+          <p className="text-xs text-gray-400 text-center py-4">Belum ada tiket pengaduan aktif.</p>
+        ) : (
+          <div className="space-y-3">
+            {myComplaints.map((item) => (
+              <div
+                key={item.id}
+                className="p-4 rounded-2xl bg-white border border-cream-300 shadow-sm space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-mono font-bold text-gray-400">{item.ticketNumber}</span>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        item.status === 'baru'
+                          ? 'bg-red-100 text-red-700'
+                          : item.status === 'proses'
+                          ? 'bg-amber-100 text-amber-700'
+                          : 'bg-emerald-100 text-emerald-700'
+                      }`}
+                    >
+                      {item.status === 'baru'
+                        ? 'Menunggu Penugasan'
+                        : item.status === 'proses'
+                        ? 'Sedang Ditangani'
+                        : 'Selesai'}
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-gray-400">{item.createdAt}</span>
+                </div>
+
+                <h4 className="text-xs font-bold text-gray-900">{item.title}</h4>
+                <p className="text-xs text-gray-600 leading-relaxed">{item.description}</p>
+
+                <div className="pt-2 border-t border-cream-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="text-gray-500 font-semibold flex items-center gap-1">
+                    <Wrench className="w-3 h-3 text-[#8B6914]" />
+                    {item.assignedTechnician || 'Belum Ditugaskan'}
+                  </span>
+                  {item.notes && (
+                    <span className="text-gray-400 italic">
+                      Catatan: {item.notes}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Lapor Kendala / Request Maintenance */}

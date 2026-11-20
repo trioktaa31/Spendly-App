@@ -51,10 +51,75 @@ export default function KelolaTagihanPage() {
   }
 
   const handlePublish = () => {
+    // Buat data tagihan riil yang akan langsung masuk ke portal penghuni (Okta - Unit A-12/05)
+    const newBills = [
+      {
+        id: `bill-ipl-${Date.now()}`,
+        bill_type: 'ipl',
+        amount: biayaIPL,
+        period_month: 11,
+        period_year: 2026,
+        usage_amount: null,
+        usage_unit: null,
+        due_date: '2026-11-20',
+        status: 'unpaid',
+        label: 'Tagihan IPL',
+        description: `Periode November 2026 (${luasUnit} m²)`,
+      },
+      {
+        id: `bill-air-${Date.now()}`,
+        bill_type: 'air',
+        amount: biayaAir,
+        period_month: 11,
+        period_year: 2026,
+        usage_amount: pemakaianAir,
+        usage_unit: 'm³',
+        due_date: '2026-11-20',
+        status: 'unpaid',
+        label: 'Tagihan Air',
+        description: `Pemakaian ${pemakaianAir} m³ (Meter: ${airAwal} - ${airAkhir})`,
+        lastMonthUsage: 16,
+        lastMonthAmount: 435000,
+      },
+      {
+        id: `bill-listrik-${Date.now()}`,
+        bill_type: 'listrik',
+        amount: biayaListrik,
+        period_month: 11,
+        period_year: 2026,
+        usage_amount: pemakaianListrik,
+        usage_unit: 'kWh',
+        due_date: '2026-11-20',
+        status: 'unpaid',
+        label: 'Tagihan Listrik',
+        description: `Pemakaian ${pemakaianListrik} kWh (Meter: ${listrikAwal} - ${listrikAkhir})`,
+        lastMonthUsage: 395,
+        lastMonthAmount: 965000,
+      },
+      {
+        id: `bill-parkir-${Date.now()}`,
+        bill_type: 'parkir',
+        amount: 150000,
+        period_month: 11,
+        period_year: 2026,
+        usage_amount: 1,
+        usage_unit: 'Mobil (B 1234 OKT)',
+        due_date: '2026-11-20',
+        status: 'unpaid',
+        label: 'Tagihan Parkir',
+        description: '1 Mobil Berlangganan (Slot B1-04)',
+        lastMonthAmount: 150000,
+      },
+    ]
+
+    localStorage.setItem('spendly_resident_bills', JSON.stringify(newBills))
+    localStorage.setItem('spendly_resident_published_time', new Date().toLocaleTimeString('id-ID'))
+    localStorage.setItem('spendly_unpaid_count', '42')
+
     setNotification(
-      `Tagihan sebesar ${formatRupiah(totalTagihan)} untuk Unit ${currentUnit.unit} (${currentUnit.owner}) berhasil diterbitkan!`
+      `Tagihan sebesar ${formatRupiah(totalTagihan + 150000)} untuk Unit ${currentUnit.unit} (${currentUnit.owner}) berhasil diterbitkan dan langsung masuk ke portal penghuni!`
     )
-    setTimeout(() => setNotification(null), 4000)
+    setTimeout(() => setNotification(null), 4500)
   }
 
   return (

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Zap,
@@ -71,6 +71,16 @@ export default function TagihanPage() {
   const [bills, setBills] = useState<BillItem[]>(detailedBills)
   const [expandedBillId, setExpandedBillId] = useState<string | null>(null)
   
+  // Sinkronisasi otomatis dari tagihan yang diterbitkan admin
+  useEffect(() => {
+    const saved = localStorage.getItem('spendly_resident_bills')
+    if (saved) {
+      try {
+        setBills(JSON.parse(saved))
+      } catch (e) {}
+    }
+  }, [])
+
   // Payment Modal State
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [selectedBank, setSelectedBank] = useState(bankOptions[0])
@@ -103,13 +113,32 @@ export default function TagihanPage() {
   }
 
   const handleSimulatePayment = () => {
+    let updated: BillItem[] = []
     if (selectedBillToPay === 'ALL') {
-      setBills((prev) => prev.map((b) => ({ ...b, status: 'paid' })))
+      updated = bills.map((b) => ({ ...b, status: 'paid' as const }))
     } else if (selectedBillToPay) {
-      setBills((prev) =>
-        prev.map((b) => (b.id === selectedBillToPay.id ? { ...b, status: 'paid' } : b))
-      )
+      updated = bills.map((b) => (b.id === selectedBillToPay.id ? { ...b, status: 'paid' as const } : b))
     }
+    setBills(updated)
+    localStorage.setItem('spendly_resident_bills', JSON.stringify(updated))
+
+    // Catat ke antrean verifikasi pembayaran admin untuk unit A-12/05 (Okta)
+    const amountPaid = activeAmount
+    const newTx = {
+      id: `v-${Date.now()}`,
+      time: 'Hari ini, baru saja',
+      unit: 'A-12/05',
+      owner: 'Okta',
+      bank: selectedBank.name.split(' ')[0],
+      amount: amountPaid,
+      status: 'menunggu' as const,
+    }
+    const savedTxs = localStorage.getItem('spendly_verification_list')
+    const currentTxs = savedTxs ? JSON.parse(savedTxs) : []
+    const updatedTxs = [newTx, ...currentTxs]
+    localStorage.setItem('spendly_verification_list', JSON.stringify(updatedTxs))
+    localStorage.setItem('spendly_payment_count', String(updatedTxs.filter((t: any) => t.status === 'menunggu').length))
+
     setIsPaidSuccess(true)
     setTimeout(() => {
       setIsModalOpen(false)

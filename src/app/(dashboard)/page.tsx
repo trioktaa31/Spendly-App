@@ -1,5 +1,6 @@
 'use client'
 
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { Building2, ChevronRight, Droplets, Zap, Home, Bell, Wallet, MapPin } from 'lucide-react'
 import Link from 'next/link'
@@ -34,7 +35,18 @@ const categoryDots: Record<string, string> = {
 }
 
 export default function DashboardPage() {
-  const unpaidBills = dummyBills.filter((b) => b.status === 'unpaid')
+  const [bills, setBills] = useState(dummyBills)
+
+  useEffect(() => {
+    const saved = localStorage.getItem('spendly_resident_bills')
+    if (saved) {
+      try {
+        setBills(JSON.parse(saved))
+      } catch (e) {}
+    }
+  }, [])
+
+  const unpaidBills = bills.filter((b) => b.status === 'unpaid')
   const totalTagihan = unpaidBills.reduce((sum, b) => sum + b.amount, 0)
   const recentPayments = dummyPaymentHistory
     .filter((p) => p.status === 'paid' || p.status === 'success')
@@ -144,7 +156,7 @@ export default function DashboardPage() {
 
       {/* Bill Cards Row */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {dummyBills
+        {bills
           .filter((b) => ['ipl', 'air', 'listrik'].includes(b.bill_type))
           .map((bill) => {
             const iconInfo = billIcons[bill.bill_type] || billIcons.ipl

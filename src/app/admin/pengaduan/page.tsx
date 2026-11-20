@@ -24,6 +24,7 @@ import {
   Sparkles,
   Wind,
   Camera,
+  Plus,
 } from 'lucide-react'
 import { dummyComplaints, AdminComplaintItem } from '@/lib/dummy-admin-data'
 
@@ -65,6 +66,52 @@ export default function PengaduanPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedComplaint, setSelectedComplaint] = useState<AdminComplaintItem | null>(null)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
+
+  // State Form Pengaduan Baru oleh Admin
+  const [isNewModalOpen, setIsNewModalOpen] = useState(false)
+  const [newUnit, setNewUnit] = useState('A-12/05')
+  const [newResidentName, setNewResidentName] = useState('Okta')
+  const [newResidentPhone, setNewResidentPhone] = useState('0812-3456-7891')
+  const [newCategory, setNewCategory] = useState<AdminComplaintItem['category']>('plumbing')
+  const [newPriority, setNewPriority] = useState<AdminComplaintItem['priority']>('tinggi')
+  const [newTitle, setNewTitle] = useState('')
+  const [newDescription, setNewDescription] = useState('')
+  const [newTechnician, setNewTechnician] = useState('Belum Ditugaskan')
+  const [newNotes, setNewNotes] = useState('')
+
+  const handleCreateComplaint = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newTitle || !newDescription) return
+
+    const newTicket: AdminComplaintItem = {
+      id: `c-${Date.now()}`,
+      ticketNumber: `TKT-2026-0${85 + complaints.length}`,
+      unit: newUnit,
+      tower: newUnit.startsWith('A') ? 'Tower A' : newUnit.startsWith('B') ? 'Tower B' : 'Tower C',
+      residentName: newResidentName,
+      residentPhone: newResidentPhone,
+      occupancyRole: 'Pemilik (Pihak 1)',
+      category: newCategory,
+      title: newTitle,
+      description: newDescription,
+      priority: newPriority,
+      status: 'baru',
+      createdAt: 'Hari ini, baru saja',
+      assignedTechnician: newTechnician,
+      notes: newNotes,
+    }
+
+    const updated = [newTicket, ...complaints]
+    setComplaints(updated)
+    localStorage.setItem('spendly_complaints', JSON.stringify(updated))
+    localStorage.setItem('spendly_complaint_count', String(updated.filter(c => c.status === 'baru').length))
+
+    setIsNewModalOpen(false)
+    setNewTitle('')
+    setNewDescription('')
+    setNewNotes('')
+    showToast(`Pengaduan untuk Unit ${newUnit} (${newResidentName}) berhasil dicatat & masuk ke portal penghuni!`)
+  }
 
   useEffect(() => {
     const saved = localStorage.getItem('spendly_complaints')
@@ -131,11 +178,21 @@ export default function PengaduanPage() {
   return (
     <div className="space-y-6 max-w-7xl pb-16">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Pengaduan Penghuni</h1>
-        <p className="text-xs text-gray-500 mt-0.5">
-          Kelola dan tanggapi laporan masalah, kerusakan, dan keluhan dari penghuni Veloura Residence
-        </p>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Pengaduan Penghuni</h1>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Kelola dan tanggapi laporan masalah, kerusakan, dan keluhan dari penghuni Veloura Residence
+          </p>
+        </div>
+
+        <button
+          onClick={() => setIsNewModalOpen(true)}
+          className="flex items-center gap-2 px-3.5 py-2 bg-[#8B6914] hover:bg-[#A88642] text-white rounded-xl text-xs font-semibold shadow-sm transition-all active:scale-95"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          Input Pengaduan Baru
+        </button>
       </div>
 
       {/* Toast */}
@@ -364,6 +421,178 @@ export default function PengaduanPage() {
                 onStatusChange={handleStatusChange}
                 onTechnicianChange={handleTechnicianChange}
               />
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+      {/* Modal Input Pengaduan Baru oleh Admin */}
+      <AnimatePresence>
+        {isNewModalOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsNewModalOpen(false)}
+              className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="fixed inset-4 sm:inset-auto sm:top-[5%] sm:left-1/2 sm:-translate-x-1/2 z-50 bg-white rounded-3xl shadow-2xl border border-cream-300 w-auto sm:w-[560px] max-h-[90vh] overflow-y-auto"
+            >
+              <div className="p-6 space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-cream-200">
+                  <div>
+                    <h3 className="font-bold text-base text-gray-900">Input Pengaduan Baru</h3>
+                    <p className="text-xs text-gray-500">Catat keluhan kerusakan langsung ke unit penghuni</p>
+                  </div>
+                  <button onClick={() => setIsNewModalOpen(false)} className="p-2 hover:bg-cream-100 rounded-xl text-gray-400">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <form onSubmit={handleCreateComplaint} className="space-y-3.5 text-xs">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="font-semibold text-gray-700 block mb-1">Unit Hunian</label>
+                      <select
+                        value={newUnit}
+                        onChange={(e) => {
+                          const u = e.target.value
+                          setNewUnit(u)
+                          if (u === 'A-12/05') {
+                            setNewResidentName('Okta')
+                            setNewResidentPhone('0812-3456-7891')
+                          } else if (u === 'B-03/11') {
+                            setNewResidentName('Dr. Budi Santoso')
+                            setNewResidentPhone('0811-9876-5432')
+                          } else if (u === 'C-08/02') {
+                            setNewResidentName('Dimas Pratama')
+                            setNewResidentPhone('0878-4455-6021')
+                          } else {
+                            setNewResidentName('Penghuni')
+                            setNewResidentPhone('0812-0000-0000')
+                          }
+                        }}
+                        className="w-full p-2.5 bg-cream-50 border border-cream-300 rounded-xl font-bold"
+                      >
+                        <option value="A-12/05">A-12/05 (Okta - Demo Utama)</option>
+                        <option value="B-03/11">B-03/11 (Dr. Budi Santoso)</option>
+                        <option value="C-08/02">C-08/02 (Dimas Pratama)</option>
+                        <option value="D-02/06">D-02/06 (Sarah Anindya)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="font-semibold text-gray-700 block mb-1">Nama Pelapor</label>
+                      <input
+                        type="text"
+                        value={newResidentName}
+                        onChange={(e) => setNewResidentName(e.target.value)}
+                        required
+                        className="w-full p-2.5 bg-cream-50 border border-cream-300 rounded-xl font-medium"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="font-semibold text-gray-700 block mb-1">Kategori Masalah</label>
+                      <select
+                        value={newCategory}
+                        onChange={(e) => setNewCategory(e.target.value as any)}
+                        className="w-full p-2.5 bg-cream-50 border border-cream-300 rounded-xl font-semibold"
+                      >
+                        <option value="plumbing">Pipa / Aliran Air</option>
+                        <option value="electricity">Kelistrikan</option>
+                        <option value="ac">AC / Pendingin</option>
+                        <option value="facility">Fasilitas Unit</option>
+                        <option value="cleanliness">Kebersihan</option>
+                        <option value="security">Keamanan</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="font-semibold text-gray-700 block mb-1">Tingkat Prioritas</label>
+                      <select
+                        value={newPriority}
+                        onChange={(e) => setNewPriority(e.target.value as any)}
+                        className="w-full p-2.5 bg-cream-50 border border-cream-300 rounded-xl font-semibold text-red-700"
+                      >
+                        <option value="darurat">Darurat (Segera)</option>
+                        <option value="tinggi">Tinggi (Hari ini)</option>
+                        <option value="normal">Normal (Antrean)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-gray-700 block mb-1">Judul Pengaduan</label>
+                    <input
+                      type="text"
+                      placeholder="Contoh: Saluran pembuangan air tersumbat"
+                      value={newTitle}
+                      onChange={(e) => setNewTitle(e.target.value)}
+                      required
+                      className="w-full p-2.5 bg-cream-50 border border-cream-300 rounded-xl font-medium"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-gray-700 block mb-1">Deskripsi Lengkap Kendala</label>
+                    <textarea
+                      rows={3}
+                      placeholder="Jelaskan detail masalah atau permintaan teknisi..."
+                      value={newDescription}
+                      onChange={(e) => setNewDescription(e.target.value)}
+                      required
+                      className="w-full p-2.5 bg-cream-50 border border-cream-300 rounded-xl font-medium"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-gray-700 block mb-1">Tugaskan Teknisi (Opsional)</label>
+                    <select
+                      value={newTechnician}
+                      onChange={(e) => setNewTechnician(e.target.value)}
+                      className="w-full p-2.5 bg-cream-50 border border-cream-300 rounded-xl font-medium"
+                    >
+                      {technicianOptions.map((t) => (
+                        <option key={t} value={t}>{t}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-gray-700 block mb-1">Catatan Khusus untuk Teknisi / Penghuni</label>
+                    <input
+                      type="text"
+                      placeholder="Contoh: Kunjungan di atas pukul 14:00 WIB"
+                      value={newNotes}
+                      onChange={(e) => setNewNotes(e.target.value)}
+                      className="w-full p-2.5 bg-cream-50 border border-cream-300 rounded-xl font-medium"
+                    />
+                  </div>
+
+                  <div className="pt-3 border-t border-cream-200 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsNewModalOpen(false)}
+                      className="px-4 py-2 bg-cream-100 hover:bg-cream-200 text-gray-700 rounded-xl font-semibold"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 bg-[#8B6914] hover:bg-[#A88642] text-white rounded-xl font-semibold shadow-sm active:scale-95 flex items-center gap-1.5"
+                    >
+                      <CheckCircle2 className="w-4 h-4" /> Simpan &amp; Terbitkan ke Penghuni
+                    </button>
+                  </div>
+                </form>
+              </div>
             </motion.div>
           </>
         )}

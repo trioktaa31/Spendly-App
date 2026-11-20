@@ -1,6 +1,6 @@
 // Dummy data khusus untuk Portal Admin Spendly (Veloura Residence)
 
-export type OccupancyType = 'pemilik' | 'sewa_pihak_2' | 'subsewa_pihak_3'
+export type OccupancyType = 'pemilik' | 'sewa_pihak_2'
 
 export interface TenantPartyInfo {
   name: string
@@ -27,7 +27,7 @@ export interface AdminUnitItem {
   listrikMeterAwal: number
   listrikMeterAkhir: number
 
-  // Status Kepenghunian (Pihak 1 / Pihak 2 / Pihak 3)
+  // Status Kepenghunian (Hanya Pihak 1 / Pihak 2)
   occupancyType: OccupancyType
   occupantName: string // Nama yang riil menghuni unit saat ini
   occupantPhone: string
@@ -36,11 +36,10 @@ export interface AdminUnitItem {
     phone: string
     nik: string
   }
-  party2?: TenantPartyInfo // Pihak ke-2: Penyewa Utama
-  party3?: TenantPartyInfo // Pihak ke-3: Disewakan lagi (Sub-sewa)
+  party2?: TenantPartyInfo // Pihak ke-2: Penyewa Utama (jika disewakan)
 
   // Informasi Tambahan Pihak Pengelola Apartemen
-  billResponsibleParty: 'Pihak 1 (Pemilik)' | 'Pihak 2 (Penyewa)' | 'Pihak 3 (Sub-penyewa)'
+  billResponsibleParty: 'Pihak 1 (Pemilik)' | 'Pihak 2 (Penyewa)'
   accessCardCount: number
   parkingSlot?: string
   conciergeNotes?: string
@@ -130,7 +129,7 @@ export const dummyUnits: AdminUnitItem[] = [
       nik: '3273016503850001',
     },
     party2: {
-      name: 'Dr. Budi Santoso (Penyewa Pihak ke-2)',
+      name: 'Dr. Budi Santoso (Penyewa Pihak 2)',
       phone: '0811-9876-5432',
       nik: '3175021207800003',
       leasePeriod: '01 Jan 2026 - 31 Des 2026',
@@ -158,8 +157,8 @@ export const dummyUnits: AdminUnitItem[] = [
     listrikMeterAwal: 3200,
     listrikMeterAkhir: 3410,
 
-    // Disewakan Kembali ke Pihak ke-3 (Sub-sewa)
-    occupancyType: 'subsewa_pihak_3',
+    // Disewakan ke Pihak ke-2
+    occupancyType: 'sewa_pihak_2',
     occupantName: 'Kevin Sanjaya',
     occupantPhone: '0877-2233-4455',
     party1: {
@@ -168,25 +167,18 @@ export const dummyUnits: AdminUnitItem[] = [
       nik: '3172081409790001',
     },
     party2: {
-      name: 'PT Mitra Sukses Property (Penyewa Utama / Pihak 2)',
-      phone: '0813-8899-0011',
-      nik: 'NPWP: 01.234.567.8-012.000',
-      leasePeriod: 'Jan 2025 - Jan 2027 (Kontrak 2 Tahun)',
-      hasPermit: true,
-      notes: 'Perusahaan properti menyewa jangka panjang untuk unit korporat.',
-    },
-    party3: {
-      name: 'Kevin Sanjaya (Penghuni Riil / Pihak ke-3)',
+      name: 'Kevin Sanjaya (Penyewa Pihak 2)',
       phone: '0877-2233-4455',
       nik: '3173051010950007',
-      leasePeriod: 'Juli 2026 - Juli 2027',
+      leasePeriod: '01 Jan 2026 - 01 Jan 2027',
+      monthlyRent: 4500000,
       hasPermit: true,
-      notes: 'Karyawan relokasi yang ditempatkan oleh PT Mitra Sukses. KTP & surat keterangan kerja lengkap.',
+      notes: 'Karyawan profesional. Surat sewa dan KTP lengkap di manajemen gedung.',
     },
     billResponsibleParty: 'Pihak 2 (Penyewa)',
     accessCardCount: 1,
     parkingSlot: 'B2-08',
-    conciergeNotes: 'Sub-sewa resmi dengan sepengetahuan pemilik unit. Kunci dan paket diterima atas nama Kevin Sanjaya.',
+    conciergeNotes: 'Penyewa resmi terdaftar. Paket dan surat concierge langsung atas nama Kevin Sanjaya.',
   },
   {
     id: 'u-5',
@@ -203,8 +195,8 @@ export const dummyUnits: AdminUnitItem[] = [
     listrikMeterAwal: 6200,
     listrikMeterAkhir: 6640,
 
-    // Disewakan ke Pihak ke-3 (Sub-sewa Tanpa Izin Awal / Menunggak Kritis)
-    occupancyType: 'subsewa_pihak_3',
+    // Disewakan ke Pihak ke-2
+    occupancyType: 'sewa_pihak_2',
     occupantName: 'Michael Tanaka',
     occupantPhone: '0819-0102-0304',
     party1: {
@@ -213,24 +205,17 @@ export const dummyUnits: AdminUnitItem[] = [
       nik: '3174061805900002',
     },
     party2: {
-      name: 'Agen Sewa Apartemen Kilat (Pihak 2)',
-      phone: '0812-4455-6677',
-      leasePeriod: '01 Mar 2026 - 28 Feb 2027',
-      hasPermit: false,
-      notes: 'Disewakan pihak 2 tanpa melapor perubahan penghuni ke manajemen gedung.',
-    },
-    party3: {
-      name: 'Michael Tanaka (Penghuni Riil / Pihak ke-3)',
+      name: 'Michael Tanaka (Penyewa Pihak 2)',
       phone: '0819-0102-0304',
       nik: 'Paspor: E78990112',
-      leasePeriod: 'Sep 2026 - Mar 2027',
+      leasePeriod: '01 Mar 2026 - 28 Feb 2027',
       hasPermit: false,
-      notes: 'Warga negara asing. Mengaku telah membayar biaya sewa ke pihak 2, tetapi tagihan IPL menunggak 3 bulan.',
+      notes: 'Penyewa WNA belum menyerahkan update KITAS/izin tinggal terbaru ke manajemen pengelola.',
     },
     billResponsibleParty: 'Pihak 1 (Pemilik)',
     accessCardCount: 2,
     parkingSlot: 'B1-15',
-    conciergeNotes: 'PERHATIAN: Tunggakan mencapai 3 bulan (Rp 8.700.000). Surat peringatan fisik SP-2 sudah dititipkan ke security lobby.',
+    conciergeNotes: 'PERHATIAN: Tunggakan mencapai 3 bulan (Rp 8.700.000). Surat peringatan SP-2 telah dititipkan ke security lobby.',
   },
   {
     id: 'u-6',
@@ -307,6 +292,99 @@ export const dummyUnits: AdminUnitItem[] = [
     accessCardCount: 1,
     parkingSlot: 'B2-31',
     conciergeNotes: 'Penghuni baru. Surat serah terima kunci sudah ditandatangani di reception.',
+  },
+]
+
+// Data Pengaduan & Keluhan dari Penghuni (Apartment Maintenance Helpdesk)
+export interface AdminComplaintItem {
+  id: string
+  ticketNumber: string
+  unit: string
+  tower: string
+  residentName: string
+  residentPhone: string
+  occupancyRole: 'Pemilik (Pihak 1)' | 'Penyewa (Pihak 2)'
+  category: 'plumbing' | 'electricity' | 'ac' | 'facility' | 'cleanliness' | 'security'
+  title: string
+  description: string
+  photoUrl?: string
+  priority: 'darurat' | 'tinggi' | 'normal'
+  status: 'baru' | 'proses' | 'selesai'
+  createdAt: string
+  assignedTechnician?: string
+  notes?: string
+}
+
+export const dummyComplaints: AdminComplaintItem[] = [
+  {
+    id: 'c-1',
+    ticketNumber: 'TKT-2026-081',
+    unit: 'A-12/05',
+    tower: 'Tower A',
+    residentName: 'Okta',
+    residentPhone: '0812-3456-7891',
+    occupancyRole: 'Pemilik (Pihak 1)',
+    category: 'plumbing',
+    title: 'Pipa wastafel dapur rembes dan bocor',
+    description: 'Air pembuangan wastafel menetes di dalam lemari kabinet. Perlu penggantian seal pipa atau saringan saluran sebelum merembes ke lantai bawah.',
+    photoUrl: 'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?auto=format&fit=crop&w=600&q=80',
+    priority: 'darurat',
+    status: 'baru',
+    createdAt: 'Hari ini, 10:15 WIB',
+    assignedTechnician: 'Belum Ditugaskan',
+    notes: 'Penghuni minta teknisi datang di atas jam 13:00 WIB.',
+  },
+  {
+    id: 'c-2',
+    ticketNumber: 'TKT-2026-080',
+    unit: 'C-08/02',
+    tower: 'Tower C',
+    residentName: 'Dimas Pratama',
+    residentPhone: '0878-4455-6021',
+    occupancyRole: 'Pemilik (Pihak 1)',
+    category: 'facility',
+    title: 'Sensor kartu akses lift Tower C error',
+    description: 'Saat tap kartu di lift car nomor 2 lantai 8, tombol tidak merespon dan kartu sering ditolak.',
+    priority: 'tinggi',
+    status: 'proses',
+    createdAt: 'Kemarin, 16:30 WIB',
+    assignedTechnician: 'Pak Budi (Teknisi Lift & IT)',
+    notes: 'Sedang diperiksa modul pembaca RFID lift bersama vendor.',
+  },
+  {
+    id: 'c-3',
+    ticketNumber: 'TKT-2026-079',
+    unit: 'B-03/11',
+    tower: 'Tower B',
+    residentName: 'Dr. Budi Santoso',
+    residentPhone: '0811-9876-5432',
+    occupancyRole: 'Penyewa (Pihak 2)',
+    category: 'ac',
+    title: 'AC kamar utama bising dan tidak dingin',
+    description: 'Outdoor unit AC di balkon bergetar keras dan blower indoor hanya mengeluarkan angin tanpa pendingin.',
+    photoUrl: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=600&q=80',
+    priority: 'tinggi',
+    status: 'baru',
+    createdAt: 'Hari ini, 08:45 WIB',
+    assignedTechnician: 'Belum Ditugaskan',
+    notes: 'Penyewa meminta konfirmasi jadwal kunjungan teknisi AC via WhatsApp.',
+  },
+  {
+    id: 'c-4',
+    ticketNumber: 'TKT-2026-075',
+    unit: 'D-02/06',
+    tower: 'Tower D',
+    residentName: 'Sarah Anindya',
+    residentPhone: '0878-1122-3344',
+    occupancyRole: 'Penyewa (Pihak 2)',
+    category: 'facility',
+    title: 'Lampu koridor depan unit 06 padam',
+    description: 'Lampu downlight lorong depan unit 06 padam sejak kemarin malam.',
+    priority: 'normal',
+    status: 'selesai',
+    createdAt: '12 Nov 2026',
+    assignedTechnician: 'Pak Yanto (Teknisi Listrik)',
+    notes: 'Bohlam LED sudah diganti baru dan berfungsi normal.',
   },
 ]
 

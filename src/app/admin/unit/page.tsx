@@ -5,7 +5,6 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   Search,
   Plus,
-  Filter,
   Building,
   User,
   Phone,
@@ -18,14 +17,10 @@ import {
   Send,
   Home,
   Key,
-  Users,
   ShieldCheck,
   ShieldAlert,
   FileText,
-  CreditCard,
-  Car,
   Layers,
-  ArrowRight,
   Info,
 } from 'lucide-react'
 import {
@@ -58,7 +53,7 @@ export default function DataUnitPage() {
   const [newArea, setNewArea] = useState('54')
   const [newContact, setNewContact] = useState('')
   
-  // Occupancy form state
+  // Occupancy form state (Hanya Pemilik vs Pihak 2)
   const [newOccupancyType, setNewOccupancyType] = useState<OccupancyType>('pemilik')
   const [newParty2Name, setNewParty2Name] = useState('')
   const [newParty2Phone, setNewParty2Phone] = useState('')
@@ -66,13 +61,7 @@ export default function DataUnitPage() {
   const [newParty2Period, setNewParty2Period] = useState('')
   const [newParty2Permit, setNewParty2Permit] = useState(true)
   
-  const [newParty3Name, setNewParty3Name] = useState('')
-  const [newParty3Phone, setNewParty3Phone] = useState('')
-  const [newParty3Nik, setNewParty3Nik] = useState('')
-  const [newParty3Period, setNewParty3Period] = useState('')
-  const [newParty3Notes, setNewParty3Notes] = useState('')
-  
-  const [newResponsible, setNewResponsible] = useState<'Pihak 1 (Pemilik)' | 'Pihak 2 (Penyewa)' | 'Pihak 3 (Sub-penyewa)'>('Pihak 1 (Pemilik)')
+  const [newResponsible, setNewResponsible] = useState<'Pihak 1 (Pemilik)' | 'Pihak 2 (Penyewa)'>('Pihak 1 (Pemilik)')
   const [newAccessCards, setNewAccessCards] = useState('2')
   const [newParkingSlot, setNewParkingSlot] = useState('')
   const [newConciergeNotes, setNewConciergeNotes] = useState('')
@@ -83,12 +72,10 @@ export default function DataUnitPage() {
 
     let currentOccupant = newOwner
     let currentPhone = newContact || '0812-0000-0000'
-
     let p2Data: TenantPartyInfo | undefined = undefined
-    let p3Data: TenantPartyInfo | undefined = undefined
 
     if (newOccupancyType === 'sewa_pihak_2') {
-      currentOccupant = newParty2Name || 'Penyewa Utama'
+      currentOccupant = newParty2Name || 'Penyewa Pihak 2'
       currentPhone = newParty2Phone || currentPhone
       p2Data = {
         name: newParty2Name,
@@ -97,25 +84,6 @@ export default function DataUnitPage() {
         leasePeriod: newParty2Period || '1 Tahun (2026)',
         hasPermit: newParty2Permit,
         notes: 'Penyewa pihak ke-2 terdaftar di sistem pengelola.',
-      }
-    } else if (newOccupancyType === 'subsewa_pihak_3') {
-      currentOccupant = newParty3Name || 'Penghuni Pihak ke-3'
-      currentPhone = newParty3Phone || currentPhone
-      p2Data = {
-        name: newParty2Name || 'Penyewa Pertama',
-        phone: newParty2Phone,
-        nik: newParty2Nik,
-        leasePeriod: newParty2Period || 'Kontrak Utama',
-        hasPermit: true,
-        notes: 'Pihak kedua menyewakan kembali unit kepada pihak ketiga.',
-      }
-      p3Data = {
-        name: newParty3Name,
-        phone: newParty3Phone,
-        nik: newParty3Nik,
-        leasePeriod: newParty3Period || 'Sub-sewa Aktif',
-        hasPermit: true,
-        notes: newParty3Notes || 'Sub-sewa pihak ke-3 terverifikasi manajemen apartemen.',
       }
     }
 
@@ -143,7 +111,6 @@ export default function DataUnitPage() {
         nik: newOwnerNik || '3170000000000000',
       },
       party2: p2Data,
-      party3: p3Data,
       billResponsibleParty: newResponsible,
       accessCardCount: Number(newAccessCards) || 1,
       parkingSlot: newParkingSlot || '-',
@@ -153,7 +120,7 @@ export default function DataUnitPage() {
     setUnits([newUnit, ...units])
     setIsAddModalOpen(false)
     resetAddForm()
-    setToastMessage(`Unit ${newUnit.unit} berhasil didaftarkan dengan status kepenghunian: ${getOccupancyLabel(newOccupancyType)}.`)
+    setToastMessage(`Unit ${newUnit.unit} berhasil didaftarkan (${newOccupancyType === 'pemilik' ? 'Dihuni Pemilik' : 'Disewa Pihak 2'}).`)
     setTimeout(() => setToastMessage(null), 3500)
   }
 
@@ -167,11 +134,6 @@ export default function DataUnitPage() {
     setNewParty2Phone('')
     setNewParty2Nik('')
     setNewParty2Period('')
-    setNewParty3Name('')
-    setNewParty3Phone('')
-    setNewParty3Nik('')
-    setNewParty3Period('')
-    setNewParty3Notes('')
     setNewParkingSlot('')
     setNewConciergeNotes('')
   }
@@ -194,8 +156,7 @@ export default function DataUnitPage() {
       u.unit.toLowerCase().includes(searchQuery.toLowerCase()) ||
       u.owner.toLowerCase().includes(searchQuery.toLowerCase()) ||
       u.occupantName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (u.party2?.name && u.party2.name.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (u.party3?.name && u.party3.name.toLowerCase().includes(searchQuery.toLowerCase()))
+      (u.party2?.name && u.party2.name.toLowerCase().includes(searchQuery.toLowerCase()))
 
     const matchesTower = towerFilter === 'Semua' || u.tower === towerFilter
     const matchesStatus = statusTab === 'all' || u.status === statusTab
@@ -210,7 +171,6 @@ export default function DataUnitPage() {
 
   const countPemilik = units.filter((u) => u.occupancyType === 'pemilik').length
   const countPihak2 = units.filter((u) => u.occupancyType === 'sewa_pihak_2').length
-  const countPihak3 = units.filter((u) => u.occupancyType === 'subsewa_pihak_3').length
 
   const getStatusBadge = (status: AdminUnitItem['status']) => {
     switch (status) {
@@ -245,33 +205,16 @@ export default function DataUnitPage() {
     switch (type) {
       case 'pemilik':
         return (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1 w-fit">
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1 w-fit">
             <Home className="w-2.5 h-2.5" /> Dihuni Pemilik
           </span>
         )
       case 'sewa_pihak_2':
         return (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200 flex items-center gap-1 w-fit">
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200 flex items-center gap-1 w-fit">
             <Key className="w-2.5 h-2.5" /> Disewa Pihak 2
           </span>
         )
-      case 'subsewa_pihak_3':
-        return (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-200 flex items-center gap-1 w-fit">
-            <Users className="w-2.5 h-2.5" /> Sub-sewa Pihak 3
-          </span>
-        )
-    }
-  }
-
-  const getOccupancyLabel = (type: OccupancyType) => {
-    switch (type) {
-      case 'pemilik':
-        return 'Dihuni Pemilik Langsung'
-      case 'sewa_pihak_2':
-        return 'Disewakan ke Pihak ke-2'
-      case 'subsewa_pihak_3':
-        return 'Disewakan Lagi ke Pihak ke-3 (Sub-sewa)'
     }
   }
 
@@ -282,7 +225,7 @@ export default function DataUnitPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Data Unit &amp; Kepenghunian</h1>
           <p className="text-xs text-gray-500 mt-0.5">
-            Daftar pemilik sah, rantai penyewa pihak ke-2 &amp; ke-3, serta status pelunasan tagihan apartemen
+            Daftar pemilik sah (Pihak 1), penyewa (Pihak 2), serta status tagihan utilitas apartemen
           </p>
         </div>
 
@@ -308,9 +251,9 @@ export default function DataUnitPage() {
         </motion.div>
       )}
 
-      {/* STATISTIK OKUPANSI & STATUS PEMBAYARAN */}
+      {/* STATISTIK OKUPANSI (HANYA PEMILIK & PIHAK 2) & STATUS TAGIHAN */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Banner 1: Okupansi & Kepemilikan */}
+        {/* Banner 1: Okupansi Pemilik vs Pihak 2 */}
         <div className="p-4 rounded-2xl bg-white border border-cream-300 shadow-sm flex flex-col justify-between">
           <div className="flex items-center gap-2.5 mb-2">
             <div className="w-8 h-8 rounded-xl bg-[#8B6914]/10 text-[#8B6914] flex items-center justify-center font-bold">
@@ -318,13 +261,13 @@ export default function DataUnitPage() {
             </div>
             <div>
               <h4 className="font-bold text-xs text-gray-900">Klasifikasi Penghuni Apartemen</h4>
-              <p className="text-[11px] text-gray-500">Distribusi kepemilikan dan unit yang disewakan</p>
+              <p className="text-[11px] text-gray-500">Filter berdasarkan status tinggal unit (Pemilik vs Pihak 2)</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2 pt-2 border-t border-cream-100">
             <button
               onClick={() => setOccupancyFilter('all')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
                 occupancyFilter === 'all'
                   ? 'bg-gray-900 text-white shadow-xs'
                   : 'bg-cream-100 text-gray-600 hover:bg-cream-200'
@@ -334,33 +277,23 @@ export default function DataUnitPage() {
             </button>
             <button
               onClick={() => setOccupancyFilter('pemilik')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 ${
                 occupancyFilter === 'pemilik'
                   ? 'bg-emerald-700 text-white shadow-xs'
                   : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200'
               }`}
             >
-              <Home className="w-3 h-3" /> Pemilik ({countPemilik})
+              <Home className="w-3.5 h-3.5" /> Dihuni Pemilik ({countPemilik})
             </button>
             <button
               onClick={() => setOccupancyFilter('sewa_pihak_2')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 ${
                 occupancyFilter === 'sewa_pihak_2'
                   ? 'bg-blue-700 text-white shadow-xs'
                   : 'bg-blue-50 text-blue-800 hover:bg-blue-100 border border-blue-200'
               }`}
             >
-              <Key className="w-3 h-3" /> Pihak 2 / Sewa ({countPihak2})
-            </button>
-            <button
-              onClick={() => setOccupancyFilter('subsewa_pihak_3')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
-                occupancyFilter === 'subsewa_pihak_3'
-                  ? 'bg-purple-700 text-white shadow-xs'
-                  : 'bg-purple-50 text-purple-800 hover:bg-purple-100 border border-purple-200'
-              }`}
-            >
-              <Users className="w-3 h-3" /> Pihak 3 / Sub-sewa ({countPihak3})
+              <Key className="w-3.5 h-3.5" /> Disewa Pihak 2 ({countPihak2})
             </button>
           </div>
         </div>
@@ -495,7 +428,7 @@ export default function DataUnitPage() {
                         </span>
                       </td>
 
-                      {/* Status Okupansi & Penghuni Riil (Pihak 2 / 3) */}
+                      {/* Status Okupansi & Penghuni Riil (Pihak 2 jika sewa) */}
                       <td className="py-3.5 px-4">
                         <div className="space-y-1">
                           {getOccupancyBadge(u.occupancyType)}
@@ -503,11 +436,6 @@ export default function DataUnitPage() {
                             <span>Penghuni:</span>
                             <span className="font-semibold text-gray-900">{u.occupantName}</span>
                           </div>
-                          {u.occupancyType === 'subsewa_pihak_3' && u.party2 && (
-                            <span className="text-[10px] text-gray-400 block">
-                              Via: {u.party2.name}
-                            </span>
-                          )}
                         </div>
                       </td>
 
@@ -535,9 +463,9 @@ export default function DataUnitPage() {
                         <div className="flex items-center justify-end gap-2">
                           {isOverdue && (
                             <button
-                              onClick={() => handleSendReminderTarget(u.occupantName, u.occupantPhone, u.occupancyType)}
+                              onClick={() => handleSendReminderTarget(u.occupantName, u.occupantPhone, u.occupancyType === 'pemilik' ? 'Pemilik' : 'Penyewa Pihak 2')}
                               className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold text-[11px] transition-colors flex items-center gap-1 shadow-sm active:scale-95"
-                              title="Kirim Tagihan ke Penghuni Aktif"
+                              title="Kirim Tagihan WA"
                             >
                               <Send className="w-3 h-3" /> Tagih WA
                             </button>
@@ -589,7 +517,7 @@ export default function DataUnitPage() {
         </div>
       </div>
 
-      {/* MODAL: DETAIL UNIT & RANTAI KEPENGHUNIAN */}
+      {/* MODAL: DETAIL UNIT & STRUKTUR KEPENGHUNIAN (PIHAK 1 & PIHAK 2) */}
       <AnimatePresence>
         {selectedUnit && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
@@ -597,7 +525,7 @@ export default function DataUnitPage() {
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl relative border border-cream-300 max-h-[90vh] overflow-y-auto"
+              className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl relative border border-cream-300 max-h-[90vh] overflow-y-auto"
             >
               <button
                 onClick={() => setSelectedUnit(null)}
@@ -630,7 +558,7 @@ export default function DataUnitPage() {
                       : 'border-transparent text-gray-400 hover:text-gray-700'
                   }`}
                 >
-                  Rantai Kepenghunian (Pihak 1 / 2 / 3)
+                  Informasi Pemilik &amp; Penyewa
                 </button>
                 <button
                   onClick={() => setModalTab('tagihan')}
@@ -640,19 +568,14 @@ export default function DataUnitPage() {
                       : 'border-transparent text-gray-400 hover:text-gray-700'
                   }`}
                 >
-                  Informasi Operasional &amp; Tagihan
+                  Operasional &amp; Tagihan Unit
                 </button>
               </div>
 
               {modalTab === 'kepenghunian' ? (
                 <div className="space-y-4">
-                  {/* Visual Diagram Rantai Kepenghunian */}
-                  <div className="p-4 rounded-2xl bg-cream-50/80 border border-cream-200">
-                    <h4 className="text-xs font-bold text-gray-800 mb-3 flex items-center gap-2">
-                      <Layers className="w-4 h-4 text-[#8B6914]" />
-                      Struktur Hubungan Kepenghunian Unit
-                    </h4>
-
+                  {/* Struktur Pihak 1 & Pihak 2 */}
+                  <div className="p-4 rounded-2xl bg-cream-50/80 border border-cream-200 space-y-3">
                     {/* Step 1: Pihak 1 (Pemilik Sah) */}
                     <div className="p-3.5 rounded-xl bg-white border border-cream-200 shadow-2xs space-y-2">
                       <div className="flex items-center justify-between">
@@ -660,7 +583,7 @@ export default function DataUnitPage() {
                           <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold flex items-center justify-center">
                             1
                           </span>
-                          <span className="font-bold text-xs text-gray-900">Pihak Pertama (Pemilik Sah Sertifikat)</span>
+                          <span className="font-bold text-xs text-gray-900">Pihak Pertama (Pemilik Sah)</span>
                         </div>
                         <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                           Sertifikat Hak Milik
@@ -672,7 +595,7 @@ export default function DataUnitPage() {
                           <strong className="text-gray-800">{selectedUnit.party1.name}</strong>
                         </div>
                         <div>
-                          <span className="text-[10px] text-gray-400 block">Kontak WhatsApp:</span>
+                          <span className="text-[10px] text-gray-400 block">WhatsApp Pemilik:</span>
                           <span className="font-mono text-gray-700">{selectedUnit.party1.phone}</span>
                         </div>
                         <div>
@@ -680,7 +603,7 @@ export default function DataUnitPage() {
                           <span className="font-mono text-gray-700">{selectedUnit.party1.nik}</span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-gray-400 block">Hubungi Langsung:</span>
+                          <span className="text-[10px] text-gray-400 block">Tindakan:</span>
                           <button
                             onClick={() => handleSendReminderTarget(selectedUnit.party1.name, selectedUnit.party1.phone, 'Pemilik Unit')}
                             className="text-[#8B6914] hover:underline font-semibold text-[11px] flex items-center gap-1"
@@ -691,10 +614,10 @@ export default function DataUnitPage() {
                       </div>
                     </div>
 
-                    {/* Step 2: Pihak 2 (Penyewa Utama) */}
-                    {selectedUnit.party2 && (
+                    {/* Step 2: Pihak 2 (Penyewa Utama) jika disewakan */}
+                    {selectedUnit.party2 ? (
                       <>
-                        <div className="flex justify-center my-1">
+                        <div className="flex justify-center my-0.5">
                           <span className="text-xs text-[#8B6914] font-bold flex items-center gap-1">
                             ↓ Disewakan ke Pihak ke-2
                           </span>
@@ -706,7 +629,7 @@ export default function DataUnitPage() {
                               <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold flex items-center justify-center">
                                 2
                               </span>
-                              <span className="font-bold text-xs text-gray-900">Pihak Kedua (Penyewa Utama / Kontrak)</span>
+                              <span className="font-bold text-xs text-gray-900">Pihak Kedua (Penyewa Utama)</span>
                             </div>
                             {selectedUnit.party2.hasPermit ? (
                               <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
@@ -724,15 +647,15 @@ export default function DataUnitPage() {
                               <strong className="text-gray-800">{selectedUnit.party2.name}</strong>
                             </div>
                             <div>
-                              <span className="text-[10px] text-gray-400 block">Kontak WhatsApp:</span>
+                              <span className="text-[10px] text-gray-400 block">WhatsApp Penyewa:</span>
                               <span className="font-mono text-gray-700">{selectedUnit.party2.phone}</span>
                             </div>
                             <div>
-                              <span className="text-[10px] text-gray-400 block">Periode Sewa:</span>
+                              <span className="text-[10px] text-gray-400 block">Periode Kontrak:</span>
                               <span className="text-gray-800 font-medium">{selectedUnit.party2.leasePeriod || '-'}</span>
                             </div>
                             <div>
-                              <span className="text-[10px] text-gray-400 block">Tindakan Cepat:</span>
+                              <span className="text-[10px] text-gray-400 block">Tindakan:</span>
                               <button
                                 onClick={() => handleSendReminderTarget(selectedUnit.party2!.name, selectedUnit.party2!.phone, 'Penyewa Pihak 2')}
                                 className="text-blue-700 hover:underline font-semibold text-[11px] flex items-center gap-1"
@@ -743,70 +666,15 @@ export default function DataUnitPage() {
                           </div>
                           {selectedUnit.party2.notes && (
                             <p className="text-[11px] text-gray-500 bg-cream-50 p-2 rounded-lg border border-cream-200 mt-2">
-                              <strong>Catatan Kontrak:</strong> {selectedUnit.party2.notes}
+                              <strong>Catatan:</strong> {selectedUnit.party2.notes}
                             </p>
                           )}
                         </div>
                       </>
-                    )}
-
-                    {/* Step 3: Pihak 3 (Sub-sewa / Penghuni Riil) */}
-                    {selectedUnit.party3 && (
-                      <>
-                        <div className="flex justify-center my-1">
-                          <span className="text-xs text-purple-700 font-bold flex items-center gap-1">
-                            ↓ Disewakan Lagi ke Pihak ke-3 (Sub-sewa)
-                          </span>
-                        </div>
-
-                        <div className="p-3.5 rounded-xl bg-white border border-purple-200 shadow-2xs space-y-2">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <span className="w-5 h-5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold flex items-center justify-center">
-                                3
-                              </span>
-                              <span className="font-bold text-xs text-gray-900">Pihak Ketiga (Penghuni Riil / Sub-tenant)</span>
-                            </div>
-                            {selectedUnit.party3.hasPermit ? (
-                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 flex items-center gap-1">
-                                <ShieldCheck className="w-3 h-3" /> Terdata di Concierge
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 flex items-center gap-1">
-                                <ShieldAlert className="w-3 h-3" /> Sub-sewa Tak Berizin
-                              </span>
-                            )}
-                          </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1 text-gray-600">
-                            <div>
-                              <span className="text-[10px] text-gray-400 block">Nama Penghuni Riil:</span>
-                              <strong className="text-gray-800">{selectedUnit.party3.name}</strong>
-                            </div>
-                            <div>
-                              <span className="text-[10px] text-gray-400 block">Kontak WhatsApp:</span>
-                              <span className="font-mono text-gray-700">{selectedUnit.party3.phone}</span>
-                            </div>
-                            <div>
-                              <span className="text-[10px] text-gray-400 block">No. Identitas / Paspor:</span>
-                              <span className="font-mono text-gray-800">{selectedUnit.party3.nik || '-'}</span>
-                            </div>
-                            <div>
-                              <span className="text-[10px] text-gray-400 block">Tindakan Cepat:</span>
-                              <button
-                                onClick={() => handleSendReminderTarget(selectedUnit.party3!.name, selectedUnit.party3!.phone, 'Penghuni Pihak 3')}
-                                className="text-purple-700 hover:underline font-semibold text-[11px] flex items-center gap-1"
-                              >
-                                <Send className="w-3 h-3" /> Chat WA Penghuni
-                              </button>
-                            </div>
-                          </div>
-                          {selectedUnit.party3.notes && (
-                            <p className="text-[11px] text-gray-500 bg-cream-50 p-2 rounded-lg border border-cream-200 mt-2">
-                              <strong>Catatan Penghuni:</strong> {selectedUnit.party3.notes}
-                            </p>
-                          )}
-                        </div>
-                      </>
+                    ) : (
+                      <div className="p-3 bg-white rounded-xl border border-cream-200 text-center text-xs text-gray-500">
+                        Unit ini ditempati sendiri oleh pemilik langsung (tidak disewakan).
+                      </div>
                     )}
                   </div>
 
@@ -815,7 +683,7 @@ export default function DataUnitPage() {
                     <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
                       <Info className="w-4 h-4 text-amber-700 flex-shrink-0 mt-0.5" />
                       <div>
-                        <strong>Catatan Petugas Apartemen:</strong> {selectedUnit.conciergeNotes}
+                        <strong>Catatan Pengelola / Concierge:</strong> {selectedUnit.conciergeNotes}
                       </div>
                     </div>
                   )}
@@ -829,7 +697,7 @@ export default function DataUnitPage() {
                       <strong className="text-gray-900 text-sm">{selectedUnit.billResponsibleParty}</strong>
                     </div>
                     <div>
-                      <span className="text-gray-400 block">Status Pembayaran Bulan Ini</span>
+                      <span className="text-gray-400 block">Status Bulan Ini</span>
                       <div className="mt-0.5">{getStatusBadge(selectedUnit.status)}</div>
                     </div>
                     <div className="pt-2 border-t border-cream-200">
@@ -837,8 +705,8 @@ export default function DataUnitPage() {
                       <strong className="text-[#8B6914] text-sm">{formatRupiah(selectedUnit.iplAmount)}</strong>
                     </div>
                     <div className="pt-2 border-t border-cream-200">
-                      <span className="text-gray-400 block">Jumlah Kartu Akses</span>
-                      <strong className="text-gray-800 text-sm">{selectedUnit.accessCardCount} Kartu Terdaftar</strong>
+                      <span className="text-gray-400 block">Kartu Akses Terdaftar</span>
+                      <strong className="text-gray-800 text-sm">{selectedUnit.accessCardCount} Kartu</strong>
                     </div>
                     <div>
                       <span className="text-gray-400 block">Slot Parkir Terdaftar</span>
@@ -875,7 +743,7 @@ export default function DataUnitPage() {
         )}
       </AnimatePresence>
 
-      {/* MODAL: TAMBAH UNIT & STATUS KEPENGHUNIAN LENGKAP */}
+      {/* MODAL: TAMBAH UNIT (HANYA PEMILIK & PIHAK 2) */}
       <AnimatePresence>
         {isAddModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
@@ -883,7 +751,7 @@ export default function DataUnitPage() {
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl relative border border-cream-300 max-h-[90vh] overflow-y-auto"
+              className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl relative border border-cream-300 max-h-[90vh] overflow-y-auto"
             >
               <button
                 onClick={() => setIsAddModalOpen(false)}
@@ -892,16 +760,16 @@ export default function DataUnitPage() {
                 <X className="w-5 h-5" />
               </button>
 
-              <h3 className="text-lg font-bold text-gray-900 mb-1">Tambah Unit &amp; Data Kepenghunian</h3>
+              <h3 className="text-lg font-bold text-gray-900 mb-1">Tambah Unit &amp; Penghuni</h3>
               <p className="text-xs text-gray-400 mb-4">
-                Daftarkan unit hunian, pemilik sah, serta informasi sewa pihak ke-2 atau sub-sewa pihak ke-3
+                Daftarkan unit hunian, pemilik sah (Pihak 1), atau penyewa (Pihak 2)
               </p>
 
               <form onSubmit={handleAddUnit} className="space-y-4 text-xs">
-                {/* 1. DATA FISIK UNIT */}
+                {/* 1. DATA UNIT */}
                 <div className="p-3.5 rounded-2xl bg-cream-50/70 border border-cream-200 space-y-3">
                   <h4 className="font-bold text-gray-800 text-xs flex items-center gap-1.5">
-                    <Building className="w-3.5 h-3.5 text-[#8B6914]" /> Informasi Unit Apartemen
+                    <Building className="w-3.5 h-3.5 text-[#8B6914]" /> Informasi Fisik Unit
                   </h4>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
@@ -965,7 +833,7 @@ export default function DataUnitPage() {
                 {/* 2. DATA PEMILIK SAH (PIHAK 1) */}
                 <div className="p-3.5 rounded-2xl bg-white border border-cream-300 space-y-3">
                   <h4 className="font-bold text-gray-800 text-xs flex items-center gap-1.5">
-                    <User className="w-3.5 h-3.5 text-emerald-600" /> Pihak Pertama (Pemilik Sah Sesuai Sertifikat)
+                    <User className="w-3.5 h-3.5 text-emerald-600" /> Pihak Pertama (Pemilik Sah Sertifikat)
                   </h4>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
@@ -980,7 +848,7 @@ export default function DataUnitPage() {
                       />
                     </div>
                     <div>
-                      <label className="font-semibold text-gray-600 block mb-1">Nomor WhatsApp Pemilik</label>
+                      <label className="font-semibold text-gray-600 block mb-1">WhatsApp Pemilik</label>
                       <input
                         type="text"
                         placeholder="0812-xxxx-xxxx"
@@ -1003,12 +871,12 @@ export default function DataUnitPage() {
                   </div>
                 </div>
 
-                {/* 3. PILIHAN STATUS KEPENGHUNIAN */}
+                {/* 3. PILIHAN STATUS KEPENGHUNIAN (HANYA PEMILIK VS PIHAK 2) */}
                 <div className="p-3.5 rounded-2xl bg-cream-50/70 border border-cream-200 space-y-3">
                   <label className="font-bold text-gray-800 block">
-                    Status Kepenghunian Unit Saat Ini
+                    Status Kepenghunian Unit
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 gap-3">
                     <button
                       type="button"
                       onClick={() => setNewOccupancyType('pemilik')}
@@ -1021,7 +889,7 @@ export default function DataUnitPage() {
                       <div className="font-bold flex items-center gap-1.5 mb-1">
                         <Home className="w-4 h-4 text-emerald-600" /> Dihuni Pemilik
                       </div>
-                      <p className="text-[10px] text-gray-500">Pihak ke-1 tinggal langsung di unit</p>
+                      <p className="text-[10px] text-gray-500">Pihak 1 tinggal langsung di unit</p>
                     </button>
 
                     <button
@@ -1034,30 +902,15 @@ export default function DataUnitPage() {
                       }`}
                     >
                       <div className="font-bold flex items-center gap-1.5 mb-1">
-                        <Key className="w-4 h-4 text-blue-600" /> Sewa Pihak 2
+                        <Key className="w-4 h-4 text-blue-600" /> Disewa Pihak 2
                       </div>
                       <p className="text-[10px] text-gray-500">Disewakan ke penyewa utama</p>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setNewOccupancyType('subsewa_pihak_3')}
-                      className={`p-3 rounded-xl border text-left transition-all ${
-                        newOccupancyType === 'subsewa_pihak_3'
-                          ? 'bg-purple-50 border-purple-500 text-purple-900 shadow-xs'
-                          : 'bg-white border-cream-300 text-gray-600 hover:bg-cream-100'
-                      }`}
-                    >
-                      <div className="font-bold flex items-center gap-1.5 mb-1">
-                        <Users className="w-4 h-4 text-purple-600" /> Sub-Sewa Pihak 3
-                      </div>
-                      <p className="text-[10px] text-gray-500">Disewakan lagi ke pihak ketiga</p>
                     </button>
                   </div>
                 </div>
 
                 {/* FORM KONDISIONAL: PIHAK 2 (PENYEWA UTAMA) */}
-                {(newOccupancyType === 'sewa_pihak_2' || newOccupancyType === 'subsewa_pihak_3') && (
+                {newOccupancyType === 'sewa_pihak_2' && (
                   <motion.div
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: 'auto' }}
@@ -1074,16 +927,16 @@ export default function DataUnitPage() {
                           onChange={(e) => setNewParty2Permit(e.target.checked)}
                           className="rounded text-blue-600"
                         />
-                        <span>Ada Surat Kuasa / Izin Sewa Resmi</span>
+                        <span>Ada Izin Sewa Resmi Pengelola</span>
                       </label>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="font-semibold text-gray-600 block mb-1">Nama Penyewa Pihak 2</label>
+                        <label className="font-semibold text-gray-600 block mb-1">Nama Penyewa (Pihak 2)</label>
                         <input
                           type="text"
-                          placeholder="Nama penyewa utama"
+                          placeholder="Nama lengkap penyewa"
                           value={newParty2Name}
                           onChange={(e) => setNewParty2Name(e.target.value)}
                           required
@@ -1091,7 +944,7 @@ export default function DataUnitPage() {
                         />
                       </div>
                       <div>
-                        <label className="font-semibold text-gray-600 block mb-1">Nomor WhatsApp Pihak 2</label>
+                        <label className="font-semibold text-gray-600 block mb-1">WhatsApp Penyewa</label>
                         <input
                           type="text"
                           placeholder="0811-xxxx-xxxx"
@@ -1115,10 +968,10 @@ export default function DataUnitPage() {
                         />
                       </div>
                       <div>
-                        <label className="font-semibold text-gray-600 block mb-1">NIK / Identitas Pihak 2</label>
+                        <label className="font-semibold text-gray-600 block mb-1">NIK / Identitas Penyewa</label>
                         <input
                           type="text"
-                          placeholder="No. KTP / Paspor / NPWP"
+                          placeholder="No. KTP / Paspor"
                           value={newParty2Nik}
                           onChange={(e) => setNewParty2Nik(e.target.value)}
                           className="w-full p-2.5 bg-white border border-blue-200 rounded-xl"
@@ -1128,87 +981,15 @@ export default function DataUnitPage() {
                   </motion.div>
                 )}
 
-                {/* FORM KONDISIONAL: PIHAK 3 (SUB-SEWA / PENGHUNI RIIL) */}
-                {newOccupancyType === 'subsewa_pihak_3' && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    className="p-3.5 rounded-2xl bg-purple-50/50 border border-purple-200 space-y-3"
-                  >
-                    <h4 className="font-bold text-purple-900 text-xs flex items-center gap-1.5">
-                      <Users className="w-3.5 h-3.5 text-purple-600" /> Data Pihak Ketiga (Disewakan Kembali / Sub-sewa)
-                    </h4>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="font-semibold text-gray-600 block mb-1">Nama Penghuni Riil (Pihak 3)</label>
-                        <input
-                          type="text"
-                          placeholder="Nama yang tinggal di unit"
-                          value={newParty3Name}
-                          onChange={(e) => setNewParty3Name(e.target.value)}
-                          required
-                          className="w-full p-2.5 bg-white border border-purple-200 rounded-xl"
-                        />
-                      </div>
-                      <div>
-                        <label className="font-semibold text-gray-600 block mb-1">Nomor WhatsApp Pihak 3</label>
-                        <input
-                          type="text"
-                          placeholder="0877-xxxx-xxxx"
-                          value={newParty3Phone}
-                          onChange={(e) => setNewParty3Phone(e.target.value)}
-                          required
-                          className="w-full p-2.5 bg-white border border-purple-200 rounded-xl"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="font-semibold text-gray-600 block mb-1">Masa Tinggal / Sub-sewa</label>
-                        <input
-                          type="text"
-                          placeholder="Contoh: Nov 2026 - Nov 2027"
-                          value={newParty3Period}
-                          onChange={(e) => setNewParty3Period(e.target.value)}
-                          className="w-full p-2.5 bg-white border border-purple-200 rounded-xl"
-                        />
-                      </div>
-                      <div>
-                        <label className="font-semibold text-gray-600 block mb-1">No. KTP / Paspor Pihak 3</label>
-                        <input
-                          type="text"
-                          placeholder="KTP / KITAS / Paspor"
-                          value={newParty3Nik}
-                          onChange={(e) => setNewParty3Nik(e.target.value)}
-                          className="w-full p-2.5 bg-white border border-purple-200 rounded-xl"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="font-semibold text-gray-600 block mb-1">Catatan Tambahan Sub-sewa Pihak Apartemen</label>
-                      <input
-                        type="text"
-                        placeholder="Contoh: Titip kunci di concierge, izin parkir motor, dll"
-                        value={newParty3Notes}
-                        onChange={(e) => setNewParty3Notes(e.target.value)}
-                        className="w-full p-2.5 bg-white border border-purple-200 rounded-xl"
-                      />
-                    </div>
-                  </motion.div>
-                )}
-
-                {/* 4. TANGGUNG JAWAB & FASILITAS GEDUNG */}
+                {/* 4. PENANGGUNG JAWAB & FASILITAS */}
                 <div className="p-3.5 rounded-2xl bg-cream-50/70 border border-cream-200 space-y-3">
                   <h4 className="font-bold text-gray-800 text-xs flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5 text-[#8B6914]" /> Penanggung Jawab Tagihan &amp; Fasilitas
+                    <FileText className="w-3.5 h-3.5 text-[#8B6914]" /> Penanggung Jawab &amp; Fasilitas
                   </h4>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="font-semibold text-gray-600 block mb-1">PJ Pembayaran Tagihan</label>
+                      <label className="font-semibold text-gray-600 block mb-1">PJ Tagihan</label>
                       <select
                         value={newResponsible}
                         onChange={(e) => setNewResponsible(e.target.value as any)}
@@ -1216,7 +997,6 @@ export default function DataUnitPage() {
                       >
                         <option value="Pihak 1 (Pemilik)">Pihak 1 (Pemilik)</option>
                         <option value="Pihak 2 (Penyewa)">Pihak 2 (Penyewa)</option>
-                        <option value="Pihak 3 (Sub-penyewa)">Pihak 3 (Sub-sewa)</option>
                       </select>
                     </div>
                     <div>
@@ -1244,7 +1024,7 @@ export default function DataUnitPage() {
                     <label className="font-semibold text-gray-600 block mb-1">Catatan Khusus Pengelola / Concierge</label>
                     <textarea
                       rows={2}
-                      placeholder="Informasi penting untuk resepsionis lobby, security, atau bagian finance..."
+                      placeholder="Informasi untuk security, receptionist, atau finance..."
                       value={newConciergeNotes}
                       onChange={(e) => setNewConciergeNotes(e.target.value)}
                       className="w-full p-2.5 bg-white border border-cream-300 rounded-xl"
@@ -1265,7 +1045,7 @@ export default function DataUnitPage() {
                     type="submit"
                     className="flex-1 py-2.5 bg-[#8B6914] text-white rounded-xl font-semibold hover:bg-[#A88642] shadow-sm active:scale-95"
                   >
-                    Simpan Unit &amp; Kepenghunian
+                    Simpan Unit &amp; Penghuni
                   </button>
                 </div>
               </form>

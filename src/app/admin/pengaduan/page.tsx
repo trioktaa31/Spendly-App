@@ -1,0 +1,535 @@
+'use client'
+
+import { useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import Link from 'next/link'
+import {
+  Search,
+  Filter,
+  AlertTriangle,
+  Clock,
+  CheckCircle2,
+  ChevronDown,
+  X,
+  Phone,
+  MapPin,
+  User,
+  Wrench,
+  MessageSquare,
+  ArrowUpRight,
+  Flame,
+  Zap,
+  Droplets,
+  ShieldAlert,
+  Sparkles,
+  Wind,
+  Camera,
+} from 'lucide-react'
+import { dummyComplaints, AdminComplaintItem } from '@/lib/dummy-admin-data'
+
+const categoryConfig: Record<string, { label: string; icon: any; color: string }> = {
+  plumbing: { label: 'Pipa / Air', icon: Droplets, color: 'text-blue-600 bg-blue-100' },
+  electricity: { label: 'Listrik', icon: Zap, color: 'text-yellow-700 bg-yellow-100' },
+  ac: { label: 'AC / Pendingin', icon: Wind, color: 'text-cyan-600 bg-cyan-100' },
+  facility: { label: 'Fasilitas', icon: Wrench, color: 'text-purple-600 bg-purple-100' },
+  cleanliness: { label: 'Kebersihan', icon: Sparkles, color: 'text-emerald-600 bg-emerald-100' },
+  security: { label: 'Keamanan', icon: ShieldAlert, color: 'text-red-600 bg-red-100' },
+}
+
+const priorityConfig: Record<string, { label: string; color: string; dotColor: string }> = {
+  darurat: { label: 'Darurat', color: 'bg-red-100 text-red-800 border-red-200', dotColor: 'bg-red-500' },
+  tinggi: { label: 'Tinggi', color: 'bg-orange-100 text-orange-800 border-orange-200', dotColor: 'bg-orange-500' },
+  normal: { label: 'Normal', color: 'bg-gray-100 text-gray-700 border-gray-200', dotColor: 'bg-gray-400' },
+}
+
+const statusConfig: Record<string, { label: string; color: string; icon: any }> = {
+  baru: { label: 'Baru', color: 'bg-red-100 text-red-700', icon: Flame },
+  proses: { label: 'Sedang Ditangani', color: 'bg-amber-100 text-amber-700', icon: Clock },
+  selesai: { label: 'Selesai', color: 'bg-emerald-100 text-emerald-700', icon: CheckCircle2 },
+}
+
+const technicianOptions = [
+  'Belum Ditugaskan',
+  'Pak Budi (Teknisi Lift & IT)',
+  'Pak Yanto (Teknisi Listrik)',
+  'Pak Rudi (Teknisi Pipa)',
+  'Pak Agung (Teknisi AC)',
+  'Tim Kebersihan Lantai',
+  'Security Team',
+]
+
+export default function PengaduanPage() {
+  const [complaints, setComplaints] = useState<AdminComplaintItem[]>(dummyComplaints)
+  const [filterStatus, setFilterStatus] = useState<string>('semua')
+  const [filterPriority, setFilterPriority] = useState<string>('semua')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [selectedComplaint, setSelectedComplaint] = useState<AdminComplaintItem | null>(null)
+  const [toastMessage, setToastMessage] = useState<string | null>(null)
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg)
+    setTimeout(() => setToastMessage(null), 3500)
+  }
+
+  // Filter logic
+  const filtered = complaints.filter((c) => {
+    const matchStatus = filterStatus === 'semua' || c.status === filterStatus
+    const matchPriority = filterPriority === 'semua' || c.priority === filterPriority
+    const q = searchQuery.toLowerCase()
+    const matchSearch =
+      !q ||
+      c.unit.toLowerCase().includes(q) ||
+      c.residentName.toLowerCase().includes(q) ||
+      c.ticketNumber.toLowerCase().includes(q) ||
+      c.title.toLowerCase().includes(q)
+    return matchStatus && matchPriority && matchSearch
+  })
+
+  const countByStatus = (s: string) => complaints.filter(c => c.status === s).length
+
+  const handleStatusChange = (id: string, newStatus: 'baru' | 'proses' | 'selesai') => {
+    setComplaints(prev =>
+      prev.map(c => (c.id === id ? { ...c, status: newStatus } : c))
+    )
+    if (selectedComplaint?.id === id) {
+      setSelectedComplaint(prev => prev ? { ...prev, status: newStatus } : null)
+    }
+    const statusLabel = statusConfig[newStatus].label
+    showToast(`Status tiket berhasil diperbarui menjadi "${statusLabel}"`)
+  }
+
+  const handleTechnicianChange = (id: string, tech: string) => {
+    setComplaints(prev =>
+      prev.map(c => (c.id === id ? { ...c, assignedTechnician: tech } : c))
+    )
+    if (selectedComplaint?.id === id) {
+      setSelectedComplaint(prev => prev ? { ...prev, assignedTechnician: tech } : null)
+    }
+    showToast(`Teknisi "${tech}" berhasil ditugaskan untuk tiket ini`)
+  }
+
+  const statusTabs = [
+    { key: 'semua', label: 'Semua', count: complaints.length },
+    { key: 'baru', label: 'Baru', count: countByStatus('baru') },
+    { key: 'proses', label: 'Sedang Ditangani', count: countByStatus('proses') },
+    { key: 'selesai', label: 'Selesai', count: countByStatus('selesai') },
+  ]
+
+  return (
+    <div className="space-y-6 max-w-7xl pb-16">
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Pengaduan Penghuni</h1>
+        <p className="text-xs text-gray-500 mt-0.5">
+          Kelola dan tanggapi laporan masalah, kerusakan, dan keluhan dari penghuni Veloura Residence
+        </p>
+      </div>
+
+      {/* Toast */}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800 text-xs flex items-center gap-3 shadow-sm"
+          >
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+            <span>{toastMessage}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white p-5 rounded-2xl border border-red-200/60 shadow-sm">
+          <div className="flex items-center gap-2 mb-1">
+            <span className="relative flex h-2.5 w-2.5">
+              {countByStatus('baru') > 0 && (
+                <span className="beacon-red absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+              )}
+              <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${countByStatus('baru') > 0 ? 'bg-red-500' : 'bg-gray-300'}`}></span>
+            </span>
+            <span className="text-xs font-semibold text-red-800">Pengaduan baru</span>
+          </div>
+          <p className="text-xl font-bold text-red-700">{countByStatus('baru')} tiket</p>
+          <p className="text-xs text-red-600/70 mt-1">Belum ada teknisi ditugaskan</p>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-amber-200/60 shadow-sm">
+          <div className="flex items-center gap-2 mb-1">
+            <span className="relative flex h-2.5 w-2.5">
+              {countByStatus('proses') > 0 && (
+                <span className="beacon-amber absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+              )}
+              <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${countByStatus('proses') > 0 ? 'bg-amber-500' : 'bg-gray-300'}`}></span>
+            </span>
+            <span className="text-xs font-semibold text-amber-800">Sedang ditangani</span>
+          </div>
+          <p className="text-xl font-bold text-amber-700">{countByStatus('proses')} tiket</p>
+          <p className="text-xs text-amber-600/70 mt-1">Teknisi sedang proses perbaikan</p>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-emerald-200/60 shadow-sm">
+          <div className="flex items-center gap-2 mb-1">
+            <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+            <span className="text-xs font-semibold text-emerald-800">Selesai bulan ini</span>
+          </div>
+          <p className="text-xl font-bold text-emerald-700">{countByStatus('selesai')} tiket</p>
+          <p className="text-xs text-emerald-600/70 mt-1">Sudah ditangani dan dikonfirmasi</p>
+        </div>
+      </div>
+
+      {/* Filter Bar */}
+      <div className="bg-white p-4 rounded-2xl border border-cream-300 shadow-sm space-y-3">
+        {/* Status Tabs */}
+        <div className="flex flex-wrap gap-2">
+          {statusTabs.map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setFilterStatus(tab.key)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                filterStatus === tab.key
+                  ? 'bg-[#8B6914] text-white shadow-sm'
+                  : 'bg-cream-100 text-gray-600 hover:bg-cream-200'
+              }`}
+            >
+              {tab.label}
+              <span className={`ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                filterStatus === tab.key ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-600'
+              }`}>
+                {tab.count}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        {/* Search & Priority filter */}
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Cari unit, nama penghuni, atau nomor tiket..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-4 py-2.5 text-xs bg-cream-50 border border-cream-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C4A265]/40 focus:border-[#C4A265]"
+            />
+          </div>
+          <div className="relative">
+            <select
+              value={filterPriority}
+              onChange={(e) => setFilterPriority(e.target.value)}
+              className="appearance-none pl-3 pr-8 py-2.5 text-xs bg-cream-50 border border-cream-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C4A265]/40 focus:border-[#C4A265] font-semibold text-gray-700 cursor-pointer"
+            >
+              <option value="semua">Semua Prioritas</option>
+              <option value="darurat">Darurat</option>
+              <option value="tinggi">Tinggi</option>
+              <option value="normal">Normal</option>
+            </select>
+            <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
+          </div>
+        </div>
+      </div>
+
+      {/* Complaint Cards */}
+      <div className="space-y-3">
+        {filtered.length === 0 ? (
+          <div className="bg-white p-10 rounded-2xl border border-cream-300 text-center">
+            <MessageSquare className="w-10 h-10 text-gray-300 mx-auto mb-3" />
+            <p className="text-sm font-semibold text-gray-500">Tidak ada pengaduan ditemukan</p>
+            <p className="text-xs text-gray-400 mt-1">Coba ubah filter atau kata kunci pencarian</p>
+          </div>
+        ) : (
+          filtered.map((complaint) => {
+            const cat = categoryConfig[complaint.category]
+            const pri = priorityConfig[complaint.priority]
+            const stat = statusConfig[complaint.status]
+            const StatIcon = stat.icon
+            const CatIcon = cat.icon
+
+            return (
+              <motion.div
+                key={complaint.id}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="bg-white rounded-2xl border border-cream-300 shadow-sm hover:shadow-md hover:scale-[1.005] transition-all duration-200 cursor-pointer overflow-hidden"
+                onClick={() => setSelectedComplaint(complaint)}
+              >
+                <div className="p-4 sm:p-5">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    {/* Left side info */}
+                    <div className="flex items-start gap-3 flex-1 min-w-0">
+                      {/* Category Icon */}
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${cat.color}`}>
+                        <CatIcon className="w-5 h-5" />
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
+                          <span className="text-[10px] font-mono font-bold text-gray-400">{complaint.ticketNumber}</span>
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${pri.color}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${pri.dotColor}`}></span>
+                            {pri.label}
+                          </span>
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${stat.color}`}>
+                            <StatIcon className="w-3 h-3" />
+                            {stat.label}
+                          </span>
+                        </div>
+
+                        <h4 className="text-sm font-bold text-gray-900 truncate">{complaint.title}</h4>
+
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[11px] text-gray-500">
+                          <span className="flex items-center gap-1">
+                            <MapPin className="w-3 h-3" />
+                            {complaint.unit} - {complaint.tower}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <User className="w-3 h-3" />
+                            {complaint.residentName}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Clock className="w-3 h-3" />
+                            {complaint.createdAt}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Right side — Technician & Action */}
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      {complaint.assignedTechnician && complaint.assignedTechnician !== 'Belum Ditugaskan' && (
+                        <span className="text-[10px] font-semibold text-gray-500 bg-cream-100 px-2 py-1 rounded-lg flex items-center gap-1">
+                          <Wrench className="w-3 h-3" />
+                          {complaint.assignedTechnician.split(' (')[0]}
+                        </span>
+                      )}
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setSelectedComplaint(complaint) }}
+                        className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-cream-100 text-gray-700 hover:bg-cream-200 transition-all border border-cream-300"
+                      >
+                        Detail
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Priority bar indicator */}
+                {complaint.priority === 'darurat' && (
+                  <div className="h-1 bg-gradient-to-r from-red-500 via-red-400 to-transparent"></div>
+                )}
+                {complaint.priority === 'tinggi' && (
+                  <div className="h-0.5 bg-gradient-to-r from-orange-400 via-orange-300 to-transparent"></div>
+                )}
+              </motion.div>
+            )
+          })
+        )}
+      </div>
+
+      {/* Detail Modal */}
+      <AnimatePresence>
+        {selectedComplaint && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setSelectedComplaint(null)}
+              className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="fixed inset-4 sm:inset-auto sm:top-[5%] sm:left-1/2 sm:-translate-x-1/2 z-50 bg-white rounded-3xl shadow-2xl border border-cream-300 w-auto sm:w-[560px] max-h-[90vh] overflow-y-auto"
+            >
+              <DetailModal
+                complaint={selectedComplaint}
+                onClose={() => setSelectedComplaint(null)}
+                onStatusChange={handleStatusChange}
+                onTechnicianChange={handleTechnicianChange}
+              />
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+function DetailModal({
+  complaint,
+  onClose,
+  onStatusChange,
+  onTechnicianChange,
+}: {
+  complaint: AdminComplaintItem
+  onClose: () => void
+  onStatusChange: (id: string, status: 'baru' | 'proses' | 'selesai') => void
+  onTechnicianChange: (id: string, tech: string) => void
+}) {
+  const cat = categoryConfig[complaint.category]
+  const pri = priorityConfig[complaint.priority]
+  const stat = statusConfig[complaint.status]
+  const StatIcon = stat.icon
+  const CatIcon = cat.icon
+
+  return (
+    <div className="p-6 space-y-5">
+      {/* Modal Header */}
+      <div className="flex items-start justify-between">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-[10px] font-mono font-bold text-gray-400">{complaint.ticketNumber}</span>
+            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${pri.color}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${pri.dotColor}`}></span>
+              {pri.label}
+            </span>
+          </div>
+          <h2 className="text-base font-bold text-gray-900">{complaint.title}</h2>
+        </div>
+        <button onClick={onClose} className="p-2 hover:bg-cream-100 rounded-xl text-gray-400 transition-colors">
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Category & Status */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold ${cat.color}`}>
+          <CatIcon className="w-3.5 h-3.5" />
+          {cat.label}
+        </span>
+        <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold ${stat.color}`}>
+          <StatIcon className="w-3.5 h-3.5" />
+          {stat.label}
+        </span>
+      </div>
+
+      {/* Resident Info */}
+      <div className="bg-cream-50 rounded-2xl p-4 border border-cream-200 space-y-2">
+        <h4 className="text-xs font-bold text-gray-700 mb-2">Informasi Pelapor</h4>
+        <div className="grid grid-cols-2 gap-y-2 gap-x-4 text-xs">
+          <div>
+            <span className="text-gray-400 block text-[10px] font-semibold">Nama</span>
+            <span className="font-semibold text-gray-900">{complaint.residentName}</span>
+          </div>
+          <div>
+            <span className="text-gray-400 block text-[10px] font-semibold">Unit</span>
+            <span className="font-semibold text-gray-900">{complaint.unit} - {complaint.tower}</span>
+          </div>
+          <div>
+            <span className="text-gray-400 block text-[10px] font-semibold">Kontak</span>
+            <span className="font-semibold text-gray-900">{complaint.residentPhone}</span>
+          </div>
+          <div>
+            <span className="text-gray-400 block text-[10px] font-semibold">Status Hunian</span>
+            <span className="font-semibold text-gray-900">{complaint.occupancyRole}</span>
+          </div>
+          <div className="col-span-2">
+            <span className="text-gray-400 block text-[10px] font-semibold">Waktu Lapor</span>
+            <span className="font-semibold text-gray-900">{complaint.createdAt}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Description */}
+      <div>
+        <h4 className="text-xs font-bold text-gray-700 mb-2">Deskripsi Masalah</h4>
+        <p className="text-xs text-gray-600 leading-relaxed bg-gray-50 rounded-xl p-3 border border-gray-100">
+          {complaint.description}
+        </p>
+      </div>
+
+      {/* Photo */}
+      {complaint.photoUrl && (
+        <div>
+          <h4 className="text-xs font-bold text-gray-700 mb-2 flex items-center gap-1.5">
+            <Camera className="w-3.5 h-3.5" />
+            Foto Lampiran
+          </h4>
+          <div className="rounded-2xl overflow-hidden border border-cream-200">
+            <img
+              src={complaint.photoUrl}
+              alt="Foto pengaduan"
+              className="w-full h-48 object-cover"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Notes */}
+      {complaint.notes && (
+        <div>
+          <h4 className="text-xs font-bold text-gray-700 mb-2">Catatan</h4>
+          <p className="text-xs text-gray-600 bg-amber-50 rounded-xl p-3 border border-amber-100 leading-relaxed">
+            {complaint.notes}
+          </p>
+        </div>
+      )}
+
+      {/* Action Controls */}
+      <div className="border-t border-cream-200 pt-4 space-y-3">
+        <h4 className="text-xs font-bold text-gray-700">Tindakan Pengelola</h4>
+
+        {/* Assign Technician */}
+        <div>
+          <label className="text-[10px] font-semibold text-gray-400 block mb-1">Tugaskan Teknisi</label>
+          <div className="relative">
+            <select
+              value={complaint.assignedTechnician || 'Belum Ditugaskan'}
+              onChange={(e) => onTechnicianChange(complaint.id, e.target.value)}
+              className="w-full appearance-none pl-3 pr-8 py-2.5 text-xs bg-cream-50 border border-cream-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C4A265]/40 focus:border-[#C4A265] font-semibold text-gray-700 cursor-pointer"
+            >
+              {technicianOptions.map((tech) => (
+                <option key={tech} value={tech}>{tech}</option>
+              ))}
+            </select>
+            <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
+          </div>
+        </div>
+
+        {/* Change Status */}
+        <div>
+          <label className="text-[10px] font-semibold text-gray-400 block mb-1">Ubah Status</label>
+          <div className="flex gap-2">
+            {complaint.status !== 'baru' && (
+              <button
+                onClick={() => onStatusChange(complaint.id, 'baru')}
+                className="flex-1 px-3 py-2 text-xs font-semibold rounded-xl bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition-all"
+              >
+                Tandai Baru
+              </button>
+            )}
+            {complaint.status !== 'proses' && (
+              <button
+                onClick={() => onStatusChange(complaint.id, 'proses')}
+                className="flex-1 px-3 py-2 text-xs font-semibold rounded-xl bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-all"
+              >
+                Proses Tangani
+              </button>
+            )}
+            {complaint.status !== 'selesai' && (
+              <button
+                onClick={() => onStatusChange(complaint.id, 'selesai')}
+                className="flex-1 px-3 py-2 text-xs font-semibold rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-all"
+              >
+                Tandai Selesai
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Contact Button */}
+        <a
+          href={`tel:${complaint.residentPhone}`}
+          className="flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-[#8B6914] hover:bg-[#A88642] text-white text-xs font-semibold rounded-xl transition-all shadow-sm active:scale-95"
+        >
+          <Phone className="w-3.5 h-3.5" />
+          Hubungi {complaint.residentName}
+        </a>
+      </div>
+    </div>
+  )
+}

@@ -18,8 +18,8 @@ CREATE TABLE residents (
   management_company TEXT NOT NULL,   -- Pengelola, e.g., "PT Griya Mandiri"
   apartment_name TEXT DEFAULT 'Veloura Residence',
 
-  -- Status Okupansi & Rantai Kepenghunian (Pihak 1, 2, 3)
-  occupancy_type TEXT DEFAULT 'pemilik' CHECK (occupancy_type IN ('pemilik', 'sewa_pihak_2', 'subsewa_pihak_3')),
+  -- Status Okupansi & Rantai Kepenghunian (Pihak 1 & Pihak 2)
+  occupancy_type TEXT DEFAULT 'pemilik' CHECK (occupancy_type IN ('pemilik', 'sewa_pihak_2')),
   
   -- Pihak ke-2 (Penyewa Utama)
   party2_name TEXT,
@@ -27,14 +27,6 @@ CREATE TABLE residents (
   party2_nik TEXT,
   party2_lease_period TEXT,
   party2_has_permit BOOLEAN DEFAULT true,
-
-  -- Pihak ke-3 (Sub-sewa / Penghuni Riil)
-  party3_name TEXT,
-  party3_phone TEXT,
-  party3_nik TEXT,
-  party3_stay_period TEXT,
-  party3_has_permit BOOLEAN DEFAULT true,
-  party3_notes TEXT,
 
   -- Data Operasional Apartemen
   bill_responsible_party TEXT DEFAULT 'Pihak 1 (Pemilik)',
@@ -144,6 +136,40 @@ CREATE POLICY "Users can view own packages" ON packages
 
 CREATE POLICY "Users can update own packages" ON packages
   FOR UPDATE USING (
+    resident_id IN (SELECT id FROM residents WHERE user_id = auth.uid())
+  );
+
+-- 6. Complaints (Pengaduan & Maintenance) table
+CREATE TABLE complaints (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  ticket_number TEXT NOT NULL UNIQUE,
+  resident_id UUID REFERENCES residents(id) ON DELETE SET NULL,
+  unit_number TEXT NOT NULL,
+  tower TEXT NOT NULL,
+  resident_name TEXT NOT NULL,
+  resident_phone TEXT NOT NULL,
+  occupancy_role TEXT NOT NULL DEFAULT 'Pemilik (Pihak 1)',
+  category TEXT NOT NULL CHECK (category IN ('plumbing', 'electricity', 'ac', 'facility', 'cleanliness', 'security')),
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  photo_url TEXT,
+  priority TEXT DEFAULT 'normal' CHECK (priority IN ('darurat', 'tinggi', 'normal')),
+  status TEXT DEFAULT 'baru' CHECK (status IN ('baru', 'proses', 'selesai')),
+  assigned_technician TEXT,
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE complaints ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can view own complaints" ON complaints
+  FOR SELECT USING (
+    resident_id IN (SELECT id FROM residents WHERE user_id = auth.uid())
+  );
+
+CREATE POLICY "Users can insert complaints" ON complaints
+  FOR INSERT WITH CHECK (
     resident_id IN (SELECT id FROM residents WHERE user_id = auth.uid())
   );
 

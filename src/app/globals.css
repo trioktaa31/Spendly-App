@@ -47,3 +47,95 @@
 /* Hide scrollbar for sidebar on mobile */
 .hide-scrollbar::-webkit-scrollbar { display: none; }
 .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* =========================================================
+   Indicator Pulse — Lampu indikator status biasa (halus & elegan)
+   ========================================================= */
+
+/* Versi Amber (pembayaran baru) */
+@keyframes beacon-amber {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4);
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.35;
+    box-shadow: 0 0 6px 2px rgba(245, 158, 11, 0.25);
+  }
+}
+.beacon-amber { animation: beacon-amber 1.8s ease-in-out infinite; }
+
+/* Versi Merah (tunggakan / darurat) */
+@keyframes beacon-red {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.35;
+    box-shadow: 0 0 6px 2px rgba(239, 68, 68, 0.25);
+  }
+}
+.beacon-red { animation: beacon-red 1.8s ease-in-out infinite; }
+
+/* Versi Biru (info / draf) */
+@keyframes beacon-blue {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.4);
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.35;
+    box-shadow: 0 0 6px 2px rgba(59, 130, 246, 0.25);
+  }
+}
+.beacon-blue { animation: beacon-blue 1.8s ease-in-out infinite; }
+
+/* Versi Oranye (pengaduan) */
+@keyframes beacon-orange {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+    box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.4);
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.35;
+    box-shadow: 0 0 6px 2px rgba(249, 115, 22, 0.25);
+  }
+}
+.beacon-orange { animation: beacon-orange 1.8s ease-in-out infinite; }
+
+/* Versi Emerald (sinkronisasi server) */
+@keyframes beacon-emerald {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4);
+  }
+  50% {
+    transform: scale(1.3);
+    opacity: 0.35;
+    box-shadow: 0 0 5px 2px rgba(16, 185, 129, 0.2);
+  }
+}
+.beacon-emerald { animation: beacon-emerald 2s ease-in-out infinite; }
+
+/* Sign Aktif badge pulse */
+@keyframes sign-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.2);
+  }
+  50% {
+    transform: scale(1.02);
+    box-shadow: 0 0 4px 1px rgba(239, 68, 68, 0.15);
+  }
+}
+.sign-pulse { animation: sign-pulse 2s ease-in-out infinite; }

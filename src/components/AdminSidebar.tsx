@@ -18,6 +18,7 @@ import {
   ShieldAlert,
   ArrowLeftRight,
   UserCheck,
+  MessageSquareWarning,
 } from 'lucide-react'
 
 const adminNavItems = [
@@ -26,6 +27,7 @@ const adminNavItems = [
   { href: '/admin/tagihan', label: 'Kelola Tagihan', icon: Receipt },
   { href: '/admin/verifikasi', label: 'Verifikasi', icon: CheckSquare, badge: '14' },
   { href: '/admin/paket', label: 'Kelola Paket', icon: Package },
+  { href: '/admin/pengaduan', label: 'Pengaduan', icon: MessageSquareWarning, badge: '2' },
   { href: '/admin/pengumuman', label: 'Pengumuman', icon: Bell },
   { href: '/admin/laporan', label: 'Laporan', icon: BarChart3 },
 ]

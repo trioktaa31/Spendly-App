@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import {
@@ -24,10 +24,14 @@ import {
   AlertCircle,
   Bell,
   X,
+  MessageSquareWarning,
+  Check,
+  RotateCcw,
 } from 'lucide-react'
 import {
   dummyRevenue6Months,
   dummyVerificationList,
+  dummyComplaints,
 } from '@/lib/dummy-admin-data'
 import { formatRupiah } from '@/lib/utils'
 
@@ -35,14 +39,123 @@ export default function AdminDashboardPage() {
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [showAlertBanner, setShowAlertBanner] = useState(true)
 
-  const handleBroadcastReminder = () => {
-    setToastMessage('Surat tagihan dan pesan WhatsApp peringatan berhasil dikirim serentak ke 42 unit yang belum bayar.')
+  // State untuk tunggakan — bisa disimulasikan lunas (0) agar user bisa menguji lampu mati
+  const [unpaidCount, setUnpaidCount] = useState<number>(42)
+
+  // Cek localStorage saat mount jika user sebelumnya sudah mensimulasikan
+  useEffect(() => {
+    const saved = localStorage.getItem('spendly_unpaid_count')
+    if (saved !== null) {
+      setUnpaidCount(Number(saved))
+    }
+  }, [])
+
+  const handleToggleTunggakan = () => {
+    if (unpaidCount > 0) {
+      setUnpaidCount(0)
+      localStorage.setItem('spendly_unpaid_count', '0')
+      setToastMessage('Semua tunggakan (42 unit) berhasil ditandai lunas. Lampu indikator penunggak otomatis dimatikan.')
+    } else {
+      setUnpaidCount(42)
+      localStorage.setItem('spendly_unpaid_count', '42')
+      setToastMessage('Status tunggakan dikembalikan ke 42 unit. Lampu peringatan aktif kembali.')
+    }
     setTimeout(() => setToastMessage(null), 4000)
   }
 
+  const handleBroadcastReminder = () => {
+    if (unpaidCount === 0) {
+      setToastMessage('Tidak ada tagihan tertunggak. Semua unit telah melunasi tagihan.')
+    } else {
+      setToastMessage(`Surat tagihan dan pesan WhatsApp peringatan berhasil dikirim serentak ke ${unpaidCount} unit yang belum bayar.`)
+    }
+    setTimeout(() => setToastMessage(null), 4000)
+  }
+
+  // Hitung pengaduan baru yang belum ditangani
+  const newComplaintsCount = dummyComplaints.filter((c) => c.status === 'baru').length
+
+  // Data item Tindakan Prioritas — jika count = 0, lampu otomatis MATI total (titik abu-abu statis)
+  const priorityItems = [
+    {
+      id: 'payment',
+      count: 14,
+      label: '14 pembayaran baru',
+      emptyLabel: 'Semua pembayaran terkonfirmasi',
+      desc: 'Menunggu konfirmasi admin',
+      emptyDesc: 'Tidak ada pembayaran tertunda',
+      href: '/admin/verifikasi',
+      btnLabel: 'Cek',
+      btnStyle: 'bg-[#8B6914] text-white hover:bg-[#A88642]',
+      bgRow: 'bg-amber-50/70 border-amber-200/70 hover:border-amber-400 hover:bg-amber-50',
+      dotColor: 'bg-amber-500',
+      glowColor: 'shadow-amber-500/40',
+      beaconClass: 'beacon-amber',
+      hoverText: 'group-hover:text-amber-950',
+    },
+    {
+      id: 'unpaid',
+      count: unpaidCount,
+      label: `${unpaidCount} unit belum bayar`,
+      emptyLabel: 'Semua unit sudah lunas',
+      desc: 'Mendekati jatuh tempo',
+      emptyDesc: '0 unit menunggak (Lampu nonaktif)',
+      href: '/admin/unit',
+      btnLabel: 'Buka',
+      btnStyle: 'bg-white border border-red-200 text-red-700 hover:bg-red-50',
+      bgRow: unpaidCount > 0
+        ? 'bg-red-50/70 border-red-200/70 hover:border-red-400 hover:bg-red-50'
+        : 'bg-emerald-50/40 border-emerald-200/60 hover:bg-emerald-50',
+      dotColor: 'bg-red-500',
+      glowColor: 'shadow-red-500/40',
+      beaconClass: 'beacon-red',
+      hoverText: unpaidCount > 0 ? 'group-hover:text-red-950' : 'group-hover:text-emerald-950',
+    },
+    {
+      id: 'draft',
+      count: 2,
+      label: '2 draf pengumuman',
+      emptyLabel: 'Semua pengumuman terbit',
+      desc: 'Siap untuk diterbitkan',
+      emptyDesc: 'Tidak ada draf tertunda',
+      href: '/admin/pengumuman',
+      btnLabel: 'Edit',
+      btnStyle: 'bg-white border border-blue-200 text-blue-700 hover:bg-blue-50',
+      bgRow: 'bg-blue-50/70 border-blue-200/70 hover:border-blue-400 hover:bg-blue-50',
+      dotColor: 'bg-blue-500',
+      glowColor: 'shadow-blue-500/40',
+      beaconClass: 'beacon-blue',
+      hoverText: 'group-hover:text-blue-950',
+    },
+    {
+      id: 'complaint',
+      count: newComplaintsCount,
+      label: `${newComplaintsCount} pengaduan baru`,
+      emptyLabel: 'Semua pengaduan selesai',
+      desc: 'Perlu ditangani segera',
+      emptyDesc: 'Seluruh tiket telah diproses',
+      href: '/admin/pengaduan',
+      btnLabel: 'Tangani',
+      btnStyle: 'bg-white border border-orange-200 text-orange-700 hover:bg-orange-50',
+      bgRow: 'bg-orange-50/70 border-orange-200/70 hover:border-orange-400 hover:bg-orange-50',
+      dotColor: 'bg-orange-500',
+      glowColor: 'shadow-orange-500/40',
+      beaconClass: 'beacon-orange',
+      hoverText: 'group-hover:text-orange-950',
+    },
+  ]
+
+  const activeCount = priorityItems.filter((i) => i.count > 0).length
+
+  // Nilai dinamis untuk kartu ringkasan
+  const totalTunggakanNominal = unpaidCount > 0 ? 113650000 : 0
+  const totalLunasNominal = unpaidCount > 0 ? 298700000 : 412350000
+  const lunasUnitCount = unpaidCount > 0 ? 108 : 150
+  const lunasPercentage = unpaidCount > 0 ? '72%' : '100%'
+
   return (
     <div className="space-y-6 max-w-7xl pb-16">
-      {/* Title */}
+      {/* Title & Action Buttons */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Dashboard Pengelola</h1>
@@ -51,12 +164,40 @@ export default function AdminDashboardPage() {
           </p>
         </div>
 
-        <button
-          onClick={handleBroadcastReminder}
-          className="flex items-center gap-2 px-3.5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-semibold shadow-sm transition-all active:scale-95"
-        >
-          <AlertTriangle className="w-3.5 h-3.5" /> Kirim Tagihan Serentak (42 Unit)
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Tombol Simulasi Tunggakan Selesai / Reset */}
+          <button
+            onClick={handleToggleTunggakan}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all shadow-xs active:scale-95 ${
+              unpaidCount === 0
+                ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                : 'bg-white border border-gray-300 hover:bg-gray-50 text-gray-700'
+            }`}
+            title="Klik untuk menguji kondisi semua tunggakan selesai (lampu mati) atau reset kembali"
+          >
+            {unpaidCount === 0 ? (
+              <>
+                <RotateCcw className="w-3.5 h-3.5" />
+                Reset Tunggakan (42 Unit)
+              </>
+            ) : (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                Simulasi Semua Lunas (0 Unit)
+              </>
+            )}
+          </button>
+
+          {/* Tombol Kirim Tagihan Serentak */}
+          {unpaidCount > 0 && (
+            <button
+              onClick={handleBroadcastReminder}
+              className="flex items-center gap-2 px-3.5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-semibold shadow-sm transition-all active:scale-95"
+            >
+              <AlertTriangle className="w-3.5 h-3.5" /> Kirim Tagihan Serentak ({unpaidCount} Unit)
+            </button>
+          )}
+        </div>
       </div>
 
       {toastMessage && (
@@ -77,34 +218,79 @@ export default function AdminDashboardPage() {
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, height: 0 }}
-            className="p-4 rounded-2xl bg-gradient-to-r from-red-500/10 via-amber-500/10 to-transparent border border-red-300/80 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+            className={`p-4 rounded-2xl border shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-colors ${
+              unpaidCount > 0
+                ? 'bg-gradient-to-r from-red-500/10 via-amber-500/10 to-transparent border-red-300/80'
+                : 'bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-transparent border-emerald-300/80'
+            }`}
           >
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-red-100 text-red-700 flex items-center justify-center flex-shrink-0 font-bold">
-                <AlertTriangle className="w-5 h-5 animate-pulse" />
+              <div
+                className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 font-bold ${
+                  unpaidCount > 0 ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'
+                }`}
+              >
+                {unpaidCount > 0 ? (
+                  <AlertTriangle className="w-5 h-5 animate-pulse" />
+                ) : (
+                  <CheckCircle2 className="w-5 h-5" />
+                )}
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h4 className="font-bold text-sm text-red-900">Peringatan Jatuh Tempo Tagihan</h4>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-200 text-red-800">
-                    Batas: 20 November 2026
+                  <h4
+                    className={`font-bold text-sm ${
+                      unpaidCount > 0 ? 'text-red-900' : 'text-emerald-900'
+                    }`}
+                  >
+                    {unpaidCount > 0
+                      ? 'Peringatan Jatuh Tempo Tagihan'
+                      : 'Semua Tagihan Bulan Ini Lunas'}
+                  </h4>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      unpaidCount > 0
+                        ? 'bg-red-200 text-red-800'
+                        : 'bg-emerald-200 text-emerald-800'
+                    }`}
+                  >
+                    {unpaidCount > 0 ? 'Batas: 20 November 2026' : '100% Terkumpul'}
                   </span>
                 </div>
                 <p className="text-xs text-gray-700 mt-1 leading-relaxed">
-                  Terdapat <strong>42 unit belum bayar</strong> dengan total tagihan mencapai{' '}
-                  <strong className="text-red-700">Rp 113.650.000</strong>. Sebanyak 3 unit
-                  di antaranya telah menunggak lebih dari 2 bulan.
+                  {unpaidCount > 0 ? (
+                    <>
+                      Terdapat <strong>{unpaidCount} unit belum bayar</strong> dengan total tagihan
+                      mencapai{' '}
+                      <strong className="text-red-700">{formatRupiah(totalTunggakanNominal)}</strong>.
+                      Sebanyak 3 unit di antaranya telah menunggak lebih dari 2 bulan.
+                    </>
+                  ) : (
+                    <>
+                      Seluruh <strong>150 unit apartemen</strong> telah melunasi tagihan iuran
+                      November 2026. Lampu peringatan tunggakan telah dinonaktifkan otomatis.
+                    </>
+                  )}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2.5 w-full md:w-auto">
-              <Link
-                href="/admin/unit"
-                className="flex-1 md:flex-none px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold text-xs rounded-xl text-center transition-colors whitespace-nowrap shadow-sm"
-              >
-                Lihat Daftar Penunggak
-              </Link>
+              {unpaidCount > 0 ? (
+                <Link
+                  href="/admin/unit"
+                  className="flex-1 md:flex-none px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold text-xs rounded-xl text-center transition-colors whitespace-nowrap shadow-sm"
+                >
+                  Lihat Daftar Penunggak
+                </Link>
+              ) : (
+                <button
+                  onClick={handleToggleTunggakan}
+                  className="flex-1 md:flex-none px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl text-center transition-colors whitespace-nowrap shadow-sm"
+                >
+                  Reset Simulasi
+                </button>
+              )}
               <button
                 onClick={() => setShowAlertBanner(false)}
                 className="p-2 hover:bg-black/5 rounded-xl text-gray-400"
@@ -129,8 +315,10 @@ export default function AdminDashboardPage() {
         {/* Card 2: Sudah Dibayar */}
         <div className="bg-white p-5 rounded-2xl border border-cream-300 shadow-sm">
           <span className="text-xs font-semibold text-gray-500 block mb-1">Sudah lunas</span>
-          <p className="text-xl font-bold text-emerald-700">Rp 298.700.000</p>
-          <p className="text-xs text-emerald-600 font-medium mt-2">108 unit (72% terkumpul)</p>
+          <p className="text-xl font-bold text-emerald-700">{formatRupiah(totalLunasNominal)}</p>
+          <p className="text-xs text-emerald-600 font-medium mt-2">
+            {lunasUnitCount} unit ({lunasPercentage} terkumpul)
+          </p>
         </div>
 
         {/* Card 3: Menunggu Verifikasi */}
@@ -142,11 +330,35 @@ export default function AdminDashboardPage() {
           <p className="text-xs text-amber-700 font-medium mt-2">Perlu diverifikasi hari ini</p>
         </div>
 
-        {/* Card 4: Tunggakan */}
-        <div className="bg-white p-5 rounded-2xl border border-red-200 bg-red-50/20 shadow-sm">
-          <span className="text-xs font-semibold text-red-800 block mb-1">Total tunggakan</span>
-          <p className="text-xl font-bold text-red-700">Rp 113.650.000</p>
-          <p className="text-xs text-red-600 font-medium mt-2">42 unit belum melunasi</p>
+        {/* Card 4: Tunggakan — berubah hijau jika 0 */}
+        <div
+          className={`bg-white p-5 rounded-2xl border shadow-sm transition-colors ${
+            unpaidCount > 0
+              ? 'border-red-200 bg-red-50/20'
+              : 'border-emerald-200 bg-emerald-50/20'
+          }`}
+        >
+          <span
+            className={`text-xs font-semibold block mb-1 ${
+              unpaidCount > 0 ? 'text-red-800' : 'text-emerald-800'
+            }`}
+          >
+            Total tunggakan
+          </span>
+          <p
+            className={`text-xl font-bold ${
+              unpaidCount > 0 ? 'text-red-700' : 'text-emerald-700'
+            }`}
+          >
+            {formatRupiah(totalTunggakanNominal)}
+          </p>
+          <p
+            className={`text-xs font-medium mt-2 ${
+              unpaidCount > 0 ? 'text-red-600' : 'text-emerald-600'
+            }`}
+          >
+            {unpaidCount > 0 ? `${unpaidCount} unit belum melunasi` : 'Semua unit lunas (0 tunggakan)'}
+          </p>
         </div>
       </div>
 
@@ -187,101 +399,122 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* Perlu Tindakan Segera dengan Lampu Indikator Kelap-Kelip (Sign Interaktif) */}
+        {/* Perlu Tindakan Segera dengan Lampu Indikator Biasa (Halus & Elegan) */}
         <div className="bg-white p-6 rounded-3xl border border-cream-300 shadow-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-bold text-gray-900">Tindakan prioritas</h3>
-                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold border border-amber-200">
-                  3 Perlu Respon
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                    activeCount > 0
+                      ? 'bg-amber-100 text-amber-800 border-amber-200'
+                      : 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                  }`}
+                >
+                  {activeCount > 0 ? `${activeCount} Perlu Respon` : 'Semua Terkendali'}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-50 text-[10px] font-bold text-red-600 border border-red-200/80 shadow-2xs">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
-                </span>
-                <span>Sign Aktif</span>
-              </div>
+
+              {/* Status Lampu Sign Keseluruhan */}
+              {activeCount > 0 ? (
+                <div className="sign-pulse flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-50 text-[10px] font-bold text-red-600 border border-red-200/80 shadow-2xs">
+                  <span className="relative flex h-2 w-2">
+                    <span className="beacon-red absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                  </span>
+                  <span>Sign Aktif</span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gray-50 text-[10px] font-bold text-gray-500 border border-gray-200">
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-gray-300"></span>
+                  <span>Sign Nonaktif</span>
+                </div>
+              )}
             </div>
 
             <div className="space-y-3.5">
-              {/* Item 1 - Kuning / Amber */}
-              <div className="group flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/70 hover:border-amber-400 hover:bg-amber-50 hover:shadow-sm hover:scale-[1.01] transition-all duration-200">
-                <div className="flex items-center gap-3">
-                  {/* Lampu Kelap-Kelip Amber */}
-                  <div className="relative flex h-3 w-3 flex-shrink-0">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-3 w-3 bg-amber-500 shadow-sm shadow-amber-500/50"></span>
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-gray-900 group-hover:text-amber-950 transition-colors">
-                      14 pembayaran baru
-                    </p>
-                    <p className="text-[11px] text-gray-500">Menunggu konfirmasi admin</p>
-                  </div>
-                </div>
-                <Link
-                  href="/admin/verifikasi"
-                  className="px-3 py-1.5 bg-[#8B6914] text-white text-xs font-semibold rounded-xl hover:bg-[#A88642] transition-all shadow-xs active:scale-95"
+              {priorityItems.map((item) => (
+                <div
+                  key={item.id}
+                  className={`group flex items-center justify-between gap-3 p-3.5 rounded-2xl border hover:shadow-sm hover:scale-[1.01] transition-all duration-200 ${item.bgRow}`}
                 >
-                  Cek
-                </Link>
-              </div>
+                  <div className="flex items-center gap-3">
+                    {/* Lampu Kelap-Kelip — MATI TOTAL jika count = 0 */}
+                    <div className="relative flex h-3 w-3 flex-shrink-0">
+                      {item.count > 0 ? (
+                        <>
+                          <span
+                            className={`${item.beaconClass} absolute inline-flex h-full w-full rounded-full ${item.dotColor} opacity-75`}
+                          ></span>
+                          <span
+                            className={`relative inline-flex rounded-full h-3 w-3 ${item.dotColor} shadow-sm ${item.glowColor}`}
+                          ></span>
+                        </>
+                      ) : (
+                        /* LAMPU MATI: Titik abu-abu statis tanpa kelap-kelip */
+                        <span
+                          className="relative inline-flex rounded-full h-3 w-3 bg-gray-300"
+                          title="Lampu mati (semua selesai)"
+                        ></span>
+                      )}
+                    </div>
+                    <div>
+                      <p className={`text-xs font-bold text-gray-900 ${item.hoverText} transition-colors`}>
+                        {item.count > 0 ? item.label : item.emptyLabel}
+                      </p>
+                      <p className="text-[11px] text-gray-500">
+                        {item.count > 0 ? item.desc : item.emptyDesc}
+                      </p>
+                    </div>
+                  </div>
 
-              {/* Item 2 - Merah / Red Urgent */}
-              <div className="group flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-red-50/70 border border-red-200/70 hover:border-red-400 hover:bg-red-50 hover:shadow-sm hover:scale-[1.01] transition-all duration-200">
-                <div className="flex items-center gap-3">
-                  {/* Lampu Kelap-Kelip Merah */}
-                  <div className="relative flex h-3 w-3 flex-shrink-0">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-80"></span>
-                    <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500 shadow-sm shadow-red-500/50"></span>
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-gray-900 group-hover:text-red-950 transition-colors">
-                      42 unit belum bayar
-                    </p>
-                    <p className="text-[11px] text-gray-500">Mendekati jatuh tempo</p>
-                  </div>
-                </div>
-                <Link
-                  href="/admin/unit"
-                  className="px-3 py-1.5 bg-white border border-red-200 text-red-700 text-xs font-semibold rounded-xl hover:bg-red-50 transition-all shadow-xs active:scale-95"
-                >
-                  Buka
-                </Link>
-              </div>
+                  <div className="flex items-center gap-1.5">
+                    {/* Khusus row penunggak: Tombol langsung lunaskan/reset untuk pengujian */}
+                    {item.id === 'unpaid' && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleToggleTunggakan()
+                        }}
+                        className={`px-2 py-1 text-[10px] font-semibold rounded-lg transition-all ${
+                          unpaidCount > 0
+                            ? 'bg-red-100 hover:bg-red-200 text-red-700'
+                            : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'
+                        }`}
+                        title={
+                          unpaidCount > 0
+                            ? 'Klik untuk simulasi pelunasan (lampu padam)'
+                            : 'Klik untuk mengembalikan status 42 unit'
+                        }
+                      >
+                        {unpaidCount > 0 ? 'Lunaskan' : 'Reset'}
+                      </button>
+                    )}
 
-              {/* Item 3 - Biru / Blue Info */}
-              <div className="group flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200/70 hover:border-blue-400 hover:bg-blue-50 hover:shadow-sm hover:scale-[1.01] transition-all duration-200">
-                <div className="flex items-center gap-3">
-                  {/* Lampu Kelap-Kelip Biru */}
-                  <div className="relative flex h-3 w-3 flex-shrink-0">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-500 shadow-sm shadow-blue-500/50"></span>
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-gray-900 group-hover:text-blue-950 transition-colors">
-                      2 draf pengumuman
-                    </p>
-                    <p className="text-[11px] text-gray-500">Siap untuk diterbitkan</p>
+                    {item.count > 0 ? (
+                      <Link
+                        href={item.href}
+                        className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all shadow-xs active:scale-95 ${item.btnStyle}`}
+                      >
+                        {item.btnLabel}
+                      </Link>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 bg-emerald-100/80 rounded-xl">
+                        <Check className="w-3 h-3" />
+                        Selesai
+                      </span>
+                    )}
                   </div>
                 </div>
-                <Link
-                  href="/admin/pengumuman"
-                  className="px-3 py-1.5 bg-white border border-blue-200 text-blue-700 text-xs font-semibold rounded-xl hover:bg-blue-50 transition-all shadow-xs active:scale-95"
-                >
-                  Edit
-                </Link>
-              </div>
+              ))}
             </div>
           </div>
 
           <div className="pt-4 border-t border-cream-200 mt-4 flex items-center justify-between text-[11px] text-gray-500">
             <span className="flex items-center gap-1.5">
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="beacon-emerald absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
               Sinkronisasi server bank aktif

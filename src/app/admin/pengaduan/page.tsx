@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import {
@@ -66,6 +66,15 @@ export default function PengaduanPage() {
   const [selectedComplaint, setSelectedComplaint] = useState<AdminComplaintItem | null>(null)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
+  useEffect(() => {
+    const saved = localStorage.getItem('spendly_complaints')
+    if (saved) {
+      try {
+        setComplaints(JSON.parse(saved))
+      } catch (e) {}
+    }
+  }, [])
+
   const showToast = (msg: string) => {
     setToastMessage(msg)
     setTimeout(() => setToastMessage(null), 3500)
@@ -88,9 +97,13 @@ export default function PengaduanPage() {
   const countByStatus = (s: string) => complaints.filter(c => c.status === s).length
 
   const handleStatusChange = (id: string, newStatus: 'baru' | 'proses' | 'selesai') => {
-    setComplaints(prev =>
-      prev.map(c => (c.id === id ? { ...c, status: newStatus } : c))
-    )
+    setComplaints(prev => {
+      const updated = prev.map(c => (c.id === id ? { ...c, status: newStatus } : c))
+      const remainingNew = updated.filter(c => c.status === 'baru').length
+      localStorage.setItem('spendly_complaints', JSON.stringify(updated))
+      localStorage.setItem('spendly_complaint_count', String(remainingNew))
+      return updated
+    })
     if (selectedComplaint?.id === id) {
       setSelectedComplaint(prev => prev ? { ...prev, status: newStatus } : null)
     }

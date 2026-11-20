@@ -144,11 +144,23 @@ export default function DataUnitPage() {
   }
 
   const handleMarkPaid = (id: string, unitName: string) => {
-    setUnits((prev) =>
-      prev.map((u) => (u.id === id ? { ...u, status: 'lunas' as const } : u))
-    )
+    setUnits((prev) => {
+      const updated = prev.map((u) => (u.id === id ? { ...u, status: 'lunas' as const } : u))
+      const remainingUnpaid = updated.filter((u) => u.status === 'belum_bayar' || u.status === 'menunggak').length
+      if (remainingUnpaid === 0) {
+        localStorage.setItem('spendly_unpaid_count', '0')
+      }
+      return updated
+    })
     setToastMessage(`Unit ${unitName} berhasil ditandai LUNAS secara manual.`)
     setTimeout(() => setToastMessage(null), 3000)
+  }
+
+  const handleMarkAllPaid = () => {
+    setUnits((prev) => prev.map((u) => ({ ...u, status: 'lunas' as const })))
+    localStorage.setItem('spendly_unpaid_count', '0')
+    setToastMessage('Seluruh unit berhasil ditandai Lunas! Lampu penunggak di dashboard otomatis dinonaktifkan.')
+    setTimeout(() => setToastMessage(null), 3500)
   }
 
   const filteredUnits = units.filter((u) => {
@@ -309,16 +321,26 @@ export default function DataUnitPage() {
               <p className="text-[11px] text-amber-900/80">Kirim peringatan WA langsung ke penanggung jawab unit</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 text-xs font-semibold pt-2 border-t border-amber-200/50">
-            <span className="px-2.5 py-1 rounded-lg bg-red-100 text-red-800">
-              {countMenunggak} Kritis
-            </span>
-            <span className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800">
-              {countBelumBayar} Belum Bayar
-            </span>
-            <span className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800">
-              {countLunas} Lunas
-            </span>
+          <div className="flex items-center justify-between gap-2 text-xs font-semibold pt-2 border-t border-amber-200/50">
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-1 rounded-lg bg-red-100 text-red-800">
+                {countMenunggak} Kritis
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800">
+                {countBelumBayar} Belum Bayar
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800">
+                {countLunas} Lunas
+              </span>
+            </div>
+            {(countMenunggak > 0 || countBelumBayar > 0) && (
+              <button
+                onClick={handleMarkAllPaid}
+                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold transition-all shadow-xs"
+              >
+                Tandai Semua Lunas
+              </button>
+            )}
           </div>
         </div>
       </div>

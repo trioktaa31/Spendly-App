@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   CheckSquare,
@@ -19,11 +19,35 @@ export default function VerifikasiPembayaranPage() {
   const [activeTab, setActiveTab] = useState<'semua' | 'menunggu' | 'terverifikasi' | 'gagal'>('semua')
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
+  useEffect(() => {
+    const saved = localStorage.getItem('spendly_verification_list')
+    if (saved) {
+      try {
+        setList(JSON.parse(saved))
+      } catch (e) {}
+    }
+  }, [])
+
   const handleVerify = (id: string, unit: string) => {
-    setList((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, status: 'terverifikasi' as const } : item))
-    )
+    setList((prev) => {
+      const updated = prev.map((item) => (item.id === id ? { ...item, status: 'terverifikasi' as const } : item))
+      const remaining = updated.filter(i => i.status === 'menunggu').length
+      localStorage.setItem('spendly_verification_list', JSON.stringify(updated))
+      localStorage.setItem('spendly_payment_count', String(remaining))
+      return updated
+    })
     setToastMessage(`Pembayaran Unit ${unit} berhasil diverifikasi & status diubah menjadi Lunas!`)
+    setTimeout(() => setToastMessage(null), 3000)
+  }
+
+  const handleVerifyAll = () => {
+    setList((prev) => {
+      const updated = prev.map((item) => ({ ...item, status: 'terverifikasi' as const }))
+      localStorage.setItem('spendly_verification_list', JSON.stringify(updated))
+      localStorage.setItem('spendly_payment_count', '0')
+      return updated
+    })
+    setToastMessage('Semua pembayaran menunggu berhasil diverifikasi serentak!')
     setTimeout(() => setToastMessage(null), 3000)
   }
 
@@ -37,11 +61,23 @@ export default function VerifikasiPembayaranPage() {
   return (
     <div className="space-y-6 max-w-7xl pb-16">
       {/* Title */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Verifikasi Pembayaran</h1>
-        <p className="text-xs text-gray-500 mt-0.5">
-          Cek dan konfirmasi pembayaran Virtual Account yang masuk dari penghuni.
-        </p>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Verifikasi Pembayaran</h1>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Cek dan konfirmasi pembayaran Virtual Account yang masuk dari penghuni.
+          </p>
+        </div>
+
+        {countMenunggu > 0 && (
+          <button
+            onClick={handleVerifyAll}
+            className="px-3.5 py-2 bg-[#8B6914] hover:bg-[#A88642] text-white rounded-xl text-xs font-semibold shadow-sm transition-all active:scale-95 flex items-center gap-2"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            Verifikasi Semua ({countMenunggu})
+          </button>
+        )}
       </div>
 
       {toastMessage && (

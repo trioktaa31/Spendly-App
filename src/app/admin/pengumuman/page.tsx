@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Bell,
@@ -23,6 +23,15 @@ export default function KelolaPengumumanPage() {
   const [content, setContent] = useState('')
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
+  useEffect(() => {
+    const saved = localStorage.getItem('spendly_announcements')
+    if (saved) {
+      try {
+        setAnnouncements(JSON.parse(saved))
+      } catch (e) {}
+    }
+  }, [])
+
   const handlePublish = (status: 'terbit' | 'draf') => {
     if (!title || !content) return
 
@@ -35,7 +44,12 @@ export default function KelolaPengumumanPage() {
       content,
     }
 
-    setAnnouncements([newAnn, ...announcements])
+    const updated = [newAnn, ...announcements]
+    const remainingDrafts = updated.filter(a => a.status === 'draf').length
+    localStorage.setItem('spendly_announcements', JSON.stringify(updated))
+    localStorage.setItem('spendly_draft_count', String(remainingDrafts))
+
+    setAnnouncements(updated)
     setTitle('')
     setContent('')
     setToastMessage(
@@ -46,8 +60,26 @@ export default function KelolaPengumumanPage() {
     setTimeout(() => setToastMessage(null), 3500)
   }
 
+  const handlePublishDraft = (id: string) => {
+    const updated = announcements.map((a) =>
+      a.id === id ? { ...a, status: 'terbit' as const, date: 'Terbit Hari Ini' } : a
+    )
+    const remainingDrafts = updated.filter(a => a.status === 'draf').length
+    localStorage.setItem('spendly_announcements', JSON.stringify(updated))
+    localStorage.setItem('spendly_draft_count', String(remainingDrafts))
+
+    setAnnouncements(updated)
+    setToastMessage('Draf pengumuman berhasil diterbitkan!')
+    setTimeout(() => setToastMessage(null), 3000)
+  }
+
   const handleDelete = (id: string) => {
-    setAnnouncements((prev) => prev.filter((a) => a.id !== id))
+    const updated = announcements.filter((a) => a.id !== id)
+    const remainingDrafts = updated.filter(a => a.status === 'draf').length
+    localStorage.setItem('spendly_announcements', JSON.stringify(updated))
+    localStorage.setItem('spendly_draft_count', String(remainingDrafts))
+
+    setAnnouncements(updated)
   }
 
   return (
@@ -103,6 +135,14 @@ export default function KelolaPengumumanPage() {
                   </div>
 
                   <div className="flex items-center gap-2 text-xs">
+                    {item.status === 'draf' && (
+                      <button
+                        onClick={() => handlePublishDraft(item.id)}
+                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold shadow-xs"
+                      >
+                        Terbitkan
+                      </button>
+                    )}
                     <button
                       onClick={() => {
                         setTitle(item.title)

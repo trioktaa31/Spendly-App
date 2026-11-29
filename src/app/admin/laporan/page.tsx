@@ -12,17 +12,315 @@ import {
   CheckCircle2,
   Send,
 } from 'lucide-react'
-import { dummyDebtors } from '@/lib/dummy-admin-data'
+import { dummyDebtors, dummyUnits } from '@/lib/dummy-admin-data'
 import { formatRupiah } from '@/lib/utils'
 
 export default function LaporanAdminPage() {
   const [periode, setPeriode] = useState('November 2026')
   const [jenisFilter, setJenisFilter] = useState('Semua')
   const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const [isExportingExcel, setIsExportingExcel] = useState(false)
+  const [isExportingPdf, setIsExportingPdf] = useState(false)
 
   const handleReminder = (owner: string, unit: string) => {
     setToastMessage(`Pengingat surat tagihan berhasil dikirimkan ke Unit ${unit} (${owner}).`)
     setTimeout(() => setToastMessage(null), 3000)
+  }
+
+  // FUNGSI EKSPOR EXCEL (.xlsx) RESMI
+  const handleExportExcel = async () => {
+    try {
+      setIsExportingExcel(true)
+      const XLSX = await import('xlsx')
+
+      // Sheet 1: Ringkasan Tagihan & Pemasukan
+      const summaryData = [
+        ['LAPORAN KEUANGAN & REKAP TAGIHAN APARTEMEN VELOURA RESIDENCE'],
+        [`Periode: ${periode}`, `Tanggal Ekspor: ${new Date().toLocaleDateString('id-ID')}`],
+        ['Pengelola: PT Griya Mandiri - Spendly Property Management System'],
+        [],
+        ['1. RINGKASAN EKSEKUTIF'],
+        ['Indikator', 'Nominal (Rp)', 'Keterangan'],
+        ['Total Tagihan Diterbitkan', 412350000, 'Total 150 Unit Hunian'],
+        ['Total Pemasukan Masuk (Lunas)', 298700000, '108 Unit Telah Melunasi (72%)'],
+        ['Total Tunggakan Berjalan', 113650000, '42 Unit Belum Melunasi'],
+        [],
+        ['2. REKAP PER JENIS TAGIHAN'],
+        ['Jenis Tagihan', 'Tagihan Terbit (Rp)', 'Terbayar (Rp)', 'Tunggakan (Rp)', 'Rasio Pembayaran'],
+        ['Iuran Pemeliharaan Lingkungan (IPL)', 168400000, 121200000, 47200000, '72%'],
+        ['Pemakaian Air Bersih', 98150000, 70300000, 27850000, '72%'],
+        ['Pemakaian Listrik', 145800000, 107200000, 38600000, '74%'],
+        ['TOTAL KESELURUHAN', 412350000, 298700000, 113650000, '72%'],
+      ]
+      const wsSummary = XLSX.utils.aoa_to_sheet(summaryData)
+
+      // Set column widths
+      wsSummary['!cols'] = [
+        { wch: 38 },
+        { wch: 22 },
+        { wch: 22 },
+        { wch: 20 },
+        { wch: 20 },
+      ]
+
+      // Sheet 2: Daftar Tunggakan Terbesar
+      const debtorsData = [
+        ['DAFTAR UNIT MENUNGGAK KRITIS - VELOURA RESIDENCE'],
+        [`Periode Laporan: ${periode}`],
+        [],
+        ['No', 'Unit', 'Nama Pemilik', 'Lama Menunggak', 'Nominal Tunggakan (Rp)', 'Status Penagihan'],
+        ...dummyDebtors.map((d, idx) => [
+          idx + 1,
+          d.unit,
+          d.owner,
+          d.duration,
+          d.amount,
+          idx === 0 ? 'Surat Peringatan 2 (SP-2)' : 'Surat Peringatan 1 (SP-1)',
+        ]),
+      ]
+      const wsDebtors = XLSX.utils.aoa_to_sheet(debtorsData)
+      wsDebtors['!cols'] = [
+        { wch: 6 },
+        { wch: 14 },
+        { wch: 24 },
+        { wch: 18 },
+        { wch: 24 },
+        { wch: 28 },
+      ]
+
+      // Sheet 3: Data Detail Seluruh Unit
+      const unitsData = [
+        ['DATA TAGIHAN & PEMBAYARAN UNIT SAMPLE'],
+        ['No', 'Unit', 'Tower', 'Pemilik / Penghuni', 'Tipe Unit', 'Status', 'IPL (Rp)', 'Meter Air Akhir', 'Meter Listrik Akhir'],
+        ...dummyUnits.map((u, idx) => [
+          idx + 1,
+          u.unit,
+          u.tower,
+          u.owner,
+          u.type,
+          u.status === 'lunas' ? 'Lunas' : u.status === 'belum_bayar' ? 'Belum Bayar' : u.status === 'menunggu' ? 'Menunggu Konfirmasi' : 'Menunggak',
+          u.iplAmount,
+          u.airMeterAkhir,
+          u.listrikMeterAkhir,
+        ]),
+      ]
+      const wsUnits = XLSX.utils.aoa_to_sheet(unitsData)
+      wsUnits['!cols'] = [
+        { wch: 6 },
+        { wch: 12 },
+        { wch: 12 },
+        { wch: 24 },
+        { wch: 20 },
+        { wch: 20 },
+        { wch: 16 },
+        { wch: 18 },
+        { wch: 18 },
+      ]
+
+      // Create Workbook & Append Sheets
+      const wb = XLSX.utils.book_new()
+      XLSX.utils.book_append_sheet(wb, wsSummary, 'Ringkasan & Jenis Tagihan')
+      XLSX.utils.book_append_sheet(wb, wsDebtors, 'Daftar Penunggak')
+      XLSX.utils.book_append_sheet(wb, wsUnits, 'Rincian Unit')
+
+      const filename = `Laporan_Keuangan_Veloura_${periode.replace(/\s+/g, '_')}.xlsx`
+      XLSX.writeFile(wb, filename)
+
+      setToastMessage(`Laporan Excel berhasil diunduh: ${filename}`)
+      setTimeout(() => setToastMessage(null), 4000)
+    } catch (err) {
+      console.error(err)
+      setToastMessage('Gagal mengekspor laporan Excel.')
+      setTimeout(() => setToastMessage(null), 3000)
+    } finally {
+      setIsExportingExcel(false)
+    }
+  }
+
+  // FUNGSI EKSPOR PDF RESMI (DOKUMEN RESMI VELOURA RESIDENCE)
+  const handleExportPDF = async () => {
+    try {
+      setIsExportingPdf(true)
+      const { default: jsPDF } = await import('jspdf')
+      const { default: autoTable } = await import('jspdf-autotable')
+
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+
+      // Header Banner (Warna Gelap & Emas Veloura)
+      doc.setFillColor(32, 25, 16) // #201910
+      doc.rect(0, 0, 210, 28, 'F')
+
+      doc.setFillColor(196, 162, 101) // Gold accent line #C4A265
+      doc.rect(0, 28, 210, 1.5, 'F')
+
+      doc.setTextColor(255, 255, 255)
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(15)
+      doc.text('VELOURA RESIDENCE APARTMENT', 14, 12)
+
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(9)
+      doc.setTextColor(212, 184, 122)
+      doc.text('Laporan Rekap Penerimaan Iuran, Tagihan Utilitas & Monitoring Tunggakan', 14, 18)
+
+      doc.setFontSize(8)
+      doc.setTextColor(200, 200, 200)
+      doc.text(`Periode: ${periode} | Dicetak: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`, 14, 24)
+
+      // Ringkasan Eksekutif
+      doc.setTextColor(30, 30, 30)
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(11)
+      doc.text('1. Ringkasan Eksekutif', 14, 38)
+
+      // 3 Stat Boxes
+      // Box 1: Pemasukan
+      doc.setFillColor(240, 253, 244) // emerald-50
+      doc.roundedRect(14, 42, 57, 18, 2, 2, 'F')
+      doc.setDrawColor(187, 247, 208)
+      doc.roundedRect(14, 42, 57, 18, 2, 2, 'D')
+      doc.setFontSize(7)
+      doc.setFont('helvetica', 'bold')
+      doc.setTextColor(22, 101, 52)
+      doc.text('TOTAL PEMASUKAN', 18, 47)
+      doc.setFontSize(11)
+      doc.text('Rp 298.700.000', 18, 54)
+      doc.setFontSize(6.5)
+      doc.setFont('helvetica', 'normal')
+      doc.text('108 unit lunas (72%)', 18, 58)
+
+      // Box 2: Tunggakan
+      doc.setFillColor(254, 242, 242) // red-50
+      doc.roundedRect(76, 42, 57, 18, 2, 2, 'F')
+      doc.setDrawColor(254, 202, 202)
+      doc.roundedRect(76, 42, 57, 18, 2, 2, 'D')
+      doc.setFontSize(7)
+      doc.setFont('helvetica', 'bold')
+      doc.setTextColor(153, 27, 27)
+      doc.text('TOTAL TUNGGAKAN', 80, 47)
+      doc.setFontSize(11)
+      doc.text('Rp 113.650.000', 80, 54)
+      doc.setFontSize(6.5)
+      doc.setFont('helvetica', 'normal')
+      doc.text('42 unit belum bayar', 80, 58)
+
+      // Box 3: Total Terbit
+      doc.setFillColor(255, 251, 235) // amber-50
+      doc.roundedRect(138, 42, 58, 18, 2, 2, 'F')
+      doc.setDrawColor(253, 230, 138)
+      doc.roundedRect(138, 42, 58, 18, 2, 2, 'D')
+      doc.setFontSize(7)
+      doc.setFont('helvetica', 'bold')
+      doc.setTextColor(146, 64, 14)
+      doc.text('TOTAL TAGIHAN TERBIT', 142, 47)
+      doc.setFontSize(11)
+      doc.text('Rp 412.350.000', 142, 54)
+      doc.setFontSize(6.5)
+      doc.setFont('helvetica', 'normal')
+      doc.text('Total 150 unit hunian', 142, 58)
+
+      // Table 1: Rekap per Jenis Tagihan
+      doc.setTextColor(30, 30, 30)
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(11)
+      doc.text('2. Rekap Per Jenis Tagihan', 14, 69)
+
+      autoTable(doc, {
+        startY: 72,
+        head: [['Jenis Tagihan', 'Tagihan Terbit', 'Sudah Terbayar', 'Sisa Tunggakan', 'Rasio Pembayaran']],
+        body: [
+          ['Iuran Pemeliharaan Lingkungan (IPL)', 'Rp 168.400.000', 'Rp 121.200.000', 'Rp 47.200.000', '72%'],
+          ['Pemakaian Utilitas Air Bersih', 'Rp 98.150.000', 'Rp 70.300.000', 'Rp 27.850.000', '72%'],
+          ['Pemakaian Utilitas Listrik', 'Rp 145.800.000', 'Rp 107.200.000', 'Rp 38.600.000', '74%'],
+          ['TOTAL KESELURUHAN', 'Rp 412.350.000', 'Rp 298.700.000', 'Rp 113.650.000', '72%'],
+        ],
+        theme: 'striped',
+        headStyles: {
+          fillColor: [139, 105, 20], // #8B6914
+          textColor: [255, 255, 255],
+          fontSize: 8,
+          fontStyle: 'bold',
+        },
+        bodyStyles: {
+          fontSize: 8,
+          textColor: [40, 40, 40],
+        },
+        alternateRowStyles: {
+          fillColor: [250, 247, 240], // cream-50
+        },
+        margin: { left: 14, right: 14 },
+      })
+
+      // Table 2: Unit Penunggak Kritis
+      const finalY1 = (doc as any).lastAutoTable.finalY || 110
+      doc.setTextColor(30, 30, 30)
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(11)
+      doc.text('3. Daftar Unit dengan Tunggakan Kritis', 14, finalY1 + 9)
+
+      autoTable(doc, {
+        startY: finalY1 + 12,
+        head: [['No', 'Unit', 'Nama Pemilik', 'Lama Menunggak', 'Nominal Tunggakan', 'Status Surat']],
+        body: [
+          ['1', 'C-08/02', 'Dimas Pratama', '3 bulan', 'Rp 8.700.000', 'Surat Peringatan 2 (SP-2)'],
+          ['2', 'D-02/06', 'Agus Santoso', '2 bulan', 'Rp 3.900.000', 'Surat Peringatan 1 (SP-1)'],
+          ['3', 'B-14/01', 'Lestari Putri', '2 bulan', 'Rp 3.850.000', 'Surat Peringatan 1 (SP-1)'],
+        ],
+        theme: 'striped',
+        headStyles: {
+          fillColor: [185, 28, 28], // red-700
+          textColor: [255, 255, 255],
+          fontSize: 8,
+          fontStyle: 'bold',
+        },
+        bodyStyles: {
+          fontSize: 8,
+          textColor: [40, 40, 40],
+        },
+        alternateRowStyles: {
+          fillColor: [254, 242, 242],
+        },
+        margin: { left: 14, right: 14 },
+      })
+
+      // Signatures
+      const finalY2 = (doc as any).lastAutoTable.finalY || 160
+      const signY = finalY2 + 16
+
+      doc.setFontSize(8)
+      doc.setFont('helvetica', 'normal')
+      doc.setTextColor(70, 70, 70)
+      doc.text('Mengetahui,', 24, signY)
+      doc.text('Building Management', 24, signY + 4)
+      doc.text('Disiapkan oleh,', 140, signY)
+      doc.text('Finance & Accounting', 140, signY + 4)
+
+      doc.setFont('helvetica', 'bold')
+      doc.text('( Ir. Bambang Suryo )', 24, signY + 24)
+      doc.text('Building Manager', 24, signY + 28)
+
+      doc.text('( Cynthia Permata, S.E. )', 140, signY + 24)
+      doc.text('Chief Finance Officer', 140, signY + 28)
+
+      // Footer
+      doc.setFontSize(7)
+      doc.setFont('helvetica', 'normal')
+      doc.setTextColor(150, 150, 150)
+      doc.text('Dokumen Resmi Veloura Residence Apartment - Dicetak melalui Spendly Apartment Management System', 14, 288)
+
+      // Save PDF File
+      const filename = `Laporan_Keuangan_Veloura_${periode.replace(/\s+/g, '_')}.pdf`
+      doc.save(filename)
+
+      setToastMessage(`Laporan PDF resmi berhasil diunduh: ${filename}`)
+      setTimeout(() => setToastMessage(null), 4000)
+    } catch (err) {
+      console.error(err)
+      setToastMessage('Gagal membuat dokumen PDF.')
+      setTimeout(() => setToastMessage(null), 3000)
+    } finally {
+      setIsExportingPdf(false)
+    }
   }
 
   return (
@@ -80,16 +378,22 @@ export default function LaporanAdminPage() {
         {/* Export Buttons */}
         <div className="flex items-center gap-2">
           <button
-            onClick={() => alert('Mengunduh rekap laporan dalam format Excel (.xlsx)...')}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-white border border-cream-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-cream-50 transition-colors shadow-sm"
+            onClick={handleExportExcel}
+            disabled={isExportingExcel}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-white border border-cream-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-cream-50 transition-colors shadow-sm active:scale-95 disabled:opacity-50"
+            title="Unduh seluruh rekap data dalam file Excel (.xlsx) dengan 3 sheet lengkap"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" /> Ekspor Excel
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+            {isExportingExcel ? 'Memproses...' : 'Ekspor Excel'}
           </button>
           <button
-            onClick={() => alert('Mencetak rekap resmi PDF...')}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#8B6914] text-white text-xs font-semibold rounded-xl hover:bg-[#A88642] transition-colors shadow-sm active:scale-95"
+            onClick={handleExportPDF}
+            disabled={isExportingPdf}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-[#8B6914] text-white text-xs font-semibold rounded-xl hover:bg-[#A88642] transition-colors shadow-sm active:scale-95 disabled:opacity-50"
+            title="Cetak dan unduh dokumen laporan resmi apartemen format PDF"
           >
-            <FileText className="w-3.5 h-3.5" /> Ekspor PDF
+            <FileText className="w-3.5 h-3.5" />
+            {isExportingPdf ? 'Membuat PDF...' : 'Ekspor PDF'}
           </button>
         </div>
       </div>

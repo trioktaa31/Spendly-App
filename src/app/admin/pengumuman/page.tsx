@@ -18,6 +18,7 @@ import { dummyAdminAnnouncements } from '@/lib/dummy-admin-data'
 
 export default function KelolaPengumumanPage() {
   const [announcements, setAnnouncements] = useState(dummyAdminAnnouncements)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [title, setTitle] = useState('')
   const [category, setCategory] = useState('Maintenance')
   const [content, setContent] = useState('')
@@ -29,57 +30,108 @@ export default function KelolaPengumumanPage() {
       try {
         setAnnouncements(JSON.parse(saved))
       } catch (e) {}
+    } else {
+      // Inisialisasi awal ke localStorage agar langsung tersambung ke portal penghuni
+      localStorage.setItem('spendly_announcements', JSON.stringify(dummyAdminAnnouncements))
     }
   }, [])
 
   const handlePublish = (status: 'terbit' | 'draf') => {
-    if (!title || !content) return
+    if (!title.trim() || !content.trim()) return
 
-    const newAnn = {
-      id: `ann-${Date.now()}`,
-      title,
-      category,
-      status,
-      date: status === 'terbit' ? `Terbit Hari Ini` : `Disimpan Hari Ini`,
-      content,
+    let updated: any[]
+    const nowIso = new Date().toISOString().split('T')[0]
+
+    if (editingId) {
+      updated = announcements.map((a) =>
+        a.id === editingId
+          ? {
+              ...a,
+              title,
+              category,
+              status,
+              content,
+              description: content,
+              date: status === 'terbit' ? 'Terbit Hari Ini' : 'Disimpan Hari Ini',
+              published_at: nowIso,
+            }
+          : a
+      )
+      setEditingId(null)
+    } else {
+      const newAnn = {
+        id: `ann-${Date.now()}`,
+        title,
+        category,
+        status,
+        date: status === 'terbit' ? `Terbit Hari Ini` : `Disimpan Hari Ini`,
+        content,
+        description: content,
+        published_at: nowIso,
+      }
+      updated = [newAnn, ...announcements]
     }
 
-    const updated = [newAnn, ...announcements]
-    const remainingDrafts = updated.filter(a => a.status === 'draf').length
+    const remainingDrafts = updated.filter((a) => a.status === 'draf').length
     localStorage.setItem('spendly_announcements', JSON.stringify(updated))
     localStorage.setItem('spendly_draft_count', String(remainingDrafts))
+    window.dispatchEvent(new Event('storage'))
 
     setAnnouncements(updated)
     setTitle('')
     setContent('')
     setToastMessage(
       status === 'terbit'
-        ? 'Pengumuman berhasil diterbitkan dan langsung tampil di dashboard seluruh penghuni!'
-        : 'Pengumuman disimpan sebagai draf.'
+        ? 'Pengumuman berhasil diterbitkan dan langsung aktif di portal seluruh penghuni!'
+        : 'Pengumuman berhasil disimpan sebagai draf.'
     )
     setTimeout(() => setToastMessage(null), 3500)
   }
 
   const handlePublishDraft = (id: string) => {
+    const nowIso = new Date().toISOString().split('T')[0]
     const updated = announcements.map((a) =>
-      a.id === id ? { ...a, status: 'terbit' as const, date: 'Terbit Hari Ini' } : a
+      a.id === id
+        ? {
+            ...a,
+            status: 'terbit' as const,
+            date: 'Terbit Hari Ini',
+            published_at: nowIso,
+          }
+        : a
     )
-    const remainingDrafts = updated.filter(a => a.status === 'draf').length
+    const remainingDrafts = updated.filter((a) => a.status === 'draf').length
     localStorage.setItem('spendly_announcements', JSON.stringify(updated))
     localStorage.setItem('spendly_draft_count', String(remainingDrafts))
+    window.dispatchEvent(new Event('storage'))
 
     setAnnouncements(updated)
-    setToastMessage('Draf pengumuman berhasil diterbitkan!')
-    setTimeout(() => setToastMessage(null), 3000)
+    setToastMessage('Draf berhasil diterbitkan dan langsung aktif di portal seluruh penghuni!')
+    setTimeout(() => setToastMessage(null), 3500)
   }
 
   const handleDelete = (id: string) => {
     const updated = announcements.filter((a) => a.id !== id)
-    const remainingDrafts = updated.filter(a => a.status === 'draf').length
+    if (editingId === id) {
+      setEditingId(null)
+      setTitle('')
+      setContent('')
+    }
+    const remainingDrafts = updated.filter((a) => a.status === 'draf').length
     localStorage.setItem('spendly_announcements', JSON.stringify(updated))
     localStorage.setItem('spendly_draft_count', String(remainingDrafts))
+    window.dispatchEvent(new Event('storage'))
 
     setAnnouncements(updated)
+    setToastMessage('Pengumuman berhasil dihapus.')
+    setTimeout(() => setToastMessage(null), 3000)
+  }
+
+  const handleCancelEdit = () => {
+    setEditingId(null)
+    setTitle('')
+    setContent('')
+    setCategory('Maintenance')
   }
 
   return (
@@ -145,6 +197,7 @@ export default function KelolaPengumumanPage() {
                     )}
                     <button
                       onClick={() => {
+                        setEditingId(item.id)
                         setTitle(item.title)
                         setContent(item.content)
                         setCategory(item.category)
@@ -171,10 +224,23 @@ export default function KelolaPengumumanPage() {
           </div>
         </div>
 
-        {/* Right: Buat Pengumuman Baru (2 cols) */}
+        {/* Right: Buat / Edit Pengumuman (2 cols) */}
         <div className="lg:col-span-2 bg-white p-6 rounded-3xl border border-cream-300 shadow-sm flex flex-col justify-between">
           <div className="space-y-4">
-            <h3 className="text-sm font-bold text-gray-900">Buat pengumuman baru</h3>
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-gray-900">
+                {editingId ? 'Edit pengumuman' : 'Buat pengumuman baru'}
+              </h3>
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={handleCancelEdit}
+                  className="text-xs text-red-600 hover:underline font-medium"
+                >
+                  Batal Edit
+                </button>
+              )}
+            </div>
 
             <div>
               <label className="text-xs font-semibold text-gray-600 block mb-1">Judul</label>
@@ -222,14 +288,14 @@ export default function KelolaPengumumanPage() {
               onClick={() => handlePublish('draf')}
               className="flex-1 py-2.5 bg-cream-100 hover:bg-cream-200 border border-cream-300 text-gray-700 text-xs font-semibold rounded-xl transition-colors"
             >
-              Simpan draf
+              {editingId ? 'Simpan ke draf' : 'Simpan draf'}
             </button>
             <button
               type="button"
               onClick={() => handlePublish('terbit')}
               className="flex-1 py-2.5 bg-gradient-to-r from-[#8B6914] to-[#C4A265] text-white text-xs font-semibold rounded-xl shadow-md hover:shadow-lg transition-all active:scale-95"
             >
-              Terbitkan
+              {editingId ? 'Simpan & Terbitkan' : 'Terbitkan'}
             </button>
           </div>
         </div>

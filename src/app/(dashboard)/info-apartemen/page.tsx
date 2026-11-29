@@ -60,6 +60,8 @@ export default function InfoApartemenPage() {
   const [ticketCategory, setTicketCategory] = useState('air')
   const [ticketSuccess, setTicketSuccess] = useState(false)
   const [myComplaints, setMyComplaints] = useState<any[]>([])
+  const [announcements, setAnnouncements] = useState<any[]>(dummyAnnouncements)
+  const [selectedAnnouncement, setSelectedAnnouncement] = useState<any | null>(null)
 
   // Sinkronisasi otomatis daftar pengaduan unit Okta (A-12/05)
   const loadComplaints = () => {
@@ -69,19 +71,62 @@ export default function InfoApartemenPage() {
     setMyComplaints(all.filter((c: any) => c.unit === 'A-12/05'))
   }
 
+  // Sinkronisasi pengumuman dari Admin
+  const loadAnnouncements = () => {
+    const saved = localStorage.getItem('spendly_announcements')
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved)
+        // Ambil hanya yang sudah berstatus 'terbit' (atau tanpa status jika dummy default)
+        const published = parsed.filter((a: any) => a.status === 'terbit' || !a.status)
+        if (published.length > 0) {
+          setAnnouncements(published)
+          return
+        }
+      } catch (e) {}
+    }
+    setAnnouncements(dummyAnnouncements)
+  }
+
   useEffect(() => {
     loadComplaints()
+    loadAnnouncements()
     window.addEventListener('storage', loadComplaints)
     window.addEventListener('focus', loadComplaints)
+    window.addEventListener('storage', loadAnnouncements)
+    window.addEventListener('focus', loadAnnouncements)
     return () => {
       window.removeEventListener('storage', loadComplaints)
       window.removeEventListener('focus', loadComplaints)
+      window.removeEventListener('storage', loadAnnouncements)
+      window.removeEventListener('focus', loadAnnouncements)
     }
   }, [])
 
-  const filteredAnnouncements = dummyAnnouncements.filter((ann) => {
+  const normalizeCategory = (cat: string = '') => {
+    const c = cat.toLowerCase()
+    if (c.includes('maint')) return 'maintenance'
+    if (c.includes('urgent') || c.includes('penting')) return 'urgent'
+    if (c.includes('bayar') || c.includes('pembayaran')) return 'pembayaran'
+    if (c.includes('kegiatan') || c.includes('event')) return 'event'
+    return 'info'
+  }
+
+  const displayDate = (ann: any) => {
+    if (ann.date) return ann.date.replace(/^Terbit\s*/i, '')
+    if (ann.published_at) {
+      try {
+        return formatShortDate(ann.published_at)
+      } catch {
+        return ann.published_at
+      }
+    }
+    return 'Hari Ini'
+  }
+
+  const filteredAnnouncements = announcements.filter((ann) => {
     if (activeCategory === 'all') return true
-    return ann.category === activeCategory
+    return normalizeCategory(ann.category) === activeCategory
   })
 
   const handleSendTicket = (e: React.FormEvent) => {
@@ -130,7 +175,8 @@ export default function InfoApartemenPage() {
   }
 
   const getCategoryBadge = (cat: string) => {
-    switch (cat) {
+    const c = normalizeCategory(cat)
+    switch (c) {
       case 'maintenance':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-orange-100 text-orange-800">
@@ -147,6 +193,12 @@ export default function InfoApartemenPage() {
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-800">
             <Sparkles className="w-3 h-3" /> Kegiatan
+          </span>
+        )
+      case 'pembayaran':
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+            <Calendar className="w-3 h-3" /> Pembayaran
           </span>
         )
       default:
@@ -290,6 +342,7 @@ export default function InfoApartemenPage() {
               { id: 'all', label: 'Semua' },
               { id: 'maintenance', label: 'Maintenance' },
               { id: 'urgent', label: 'Penting' },
+              { id: 'pembayaran', label: 'Pembayaran' },
               { id: 'info', label: 'Info' },
               { id: 'event', label: 'Kegiatan' },
             ].map((tab) => (
@@ -311,36 +364,101 @@ export default function InfoApartemenPage() {
         {/* Announcement Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <AnimatePresence mode="popLayout">
-            {filteredAnnouncements.map((ann) => (
+            {filteredAnnouncements.length === 0 ? (
               <motion.div
-                layout
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                key={ann.id}
-                className="bg-white p-5 rounded-2xl border border-cream-300 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="col-span-full py-12 text-center bg-cream-50 rounded-2xl border border-dashed border-cream-300 text-gray-500 text-xs"
               >
-                <div>
-                  <div className="flex items-center justify-between mb-2.5">
-                    {getCategoryBadge(ann.category)}
-                    <span className="text-xs text-gray-400 font-medium">
-                      {formatShortDate(ann.published_at)}
+                Belum ada pengumuman untuk kategori ini.
+              </motion.div>
+            ) : (
+              filteredAnnouncements.map((ann) => (
+                <motion.div
+                  layout
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  key={ann.id}
+                  onClick={() => setSelectedAnnouncement(ann)}
+                  className="bg-white p-5 rounded-2xl border border-cream-300 shadow-sm hover:shadow-md hover:border-[#C4A265]/50 transition-all flex flex-col justify-between cursor-pointer group"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-2.5">
+                      {getCategoryBadge(ann.category)}
+                      <span className="text-xs text-gray-400 font-medium">
+                        {displayDate(ann)}
+                      </span>
+                    </div>
+                    <h4 className="font-bold text-base text-gray-900 group-hover:text-[#8B6914] transition-colors mb-1">
+                      {ann.title}
+                    </h4>
+                    <p className="text-xs text-gray-600 leading-relaxed line-clamp-3">
+                      {ann.content || ann.description}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 pt-3 border-t border-cream-100 flex items-center justify-between text-[11px] text-gray-400">
+                    <span className="flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5" /> Diterbitkan oleh Building Management
+                    </span>
+                    <span className="text-primary-600 font-medium group-hover:underline">
+                      Detail →
                     </span>
                   </div>
-                  <h4 className="font-bold text-base text-gray-900 mb-1">{ann.title}</h4>
-                  <p className="text-xs text-gray-600 leading-relaxed">{ann.description}</p>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-cream-100 flex items-center justify-between text-[11px] text-gray-400">
-                  <span className="flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5" /> Diterbitkan oleh Building Management
-                  </span>
-                </div>
-              </motion.div>
-            ))}
+                </motion.div>
+              ))
+            )}
           </AnimatePresence>
         </div>
       </div>
+
+      {/* Modal Detail Pengumuman */}
+      <AnimatePresence>
+        {selectedAnnouncement && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white max-w-lg w-full rounded-3xl p-6 shadow-2xl border border-cream-300 space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                {getCategoryBadge(selectedAnnouncement.category)}
+                <span className="text-xs text-gray-400 font-medium">
+                  {displayDate(selectedAnnouncement)}
+                </span>
+              </div>
+
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">
+                  {selectedAnnouncement.title}
+                </h3>
+                <div className="text-xs text-gray-500 mt-1 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-[#8B6914]" />
+                  Diterbitkan oleh Manajemen Veloura Residence
+                </div>
+              </div>
+
+              <div className="bg-cream-50 p-4 rounded-2xl border border-cream-200">
+                <p className="text-xs md:text-sm text-gray-700 leading-relaxed whitespace-pre-line">
+                  {selectedAnnouncement.content || selectedAnnouncement.description}
+                </p>
+              </div>
+
+              <div className="pt-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setSelectedAnnouncement(null)}
+                  className="px-5 py-2.5 bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold rounded-xl shadow-sm transition-all"
+                >
+                  Tutup
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Status Pengaduan Unit Saya (A-12/05) */}
       <div className="glass-card p-6 space-y-4">

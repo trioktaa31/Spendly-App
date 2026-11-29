@@ -32,17 +32,73 @@ const categoryDots: Record<string, string> = {
   maintenance: 'bg-orange-500',
   urgent: 'bg-red-500',
   event: 'bg-purple-500',
+  pembayaran: 'bg-amber-500',
+}
+
+const normalizeCategory = (cat: string = '') => {
+  const c = cat.toLowerCase()
+  if (c.includes('maint')) return 'maintenance'
+  if (c.includes('urgent') || c.includes('penting')) return 'urgent'
+  if (c.includes('bayar') || c.includes('pembayaran')) return 'pembayaran'
+  if (c.includes('kegiatan') || c.includes('event')) return 'event'
+  return 'info'
+}
+
+const displayDate = (ann: any) => {
+  if (ann.date) return ann.date.replace(/^Terbit\s*/i, '')
+  if (ann.published_at) {
+    try {
+      return formatShortDate(ann.published_at)
+    } catch {
+      return ann.published_at
+    }
+  }
+  return 'Hari Ini'
 }
 
 export default function DashboardPage() {
   const [bills, setBills] = useState(dummyBills)
+  const [announcements, setAnnouncements] = useState<any[]>(dummyAnnouncements)
 
-  useEffect(() => {
+  const loadBills = () => {
     const saved = localStorage.getItem('spendly_resident_bills')
     if (saved) {
       try {
         setBills(JSON.parse(saved))
       } catch (e) {}
+    }
+  }
+
+  const loadAnnouncements = () => {
+    const saved = localStorage.getItem('spendly_announcements')
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved)
+        // Ambil hanya yang sudah berstatus 'terbit' (atau tanpa status jika format dummy)
+        const published = parsed.filter((a: any) => a.status === 'terbit' || !a.status)
+        if (published.length > 0) {
+          setAnnouncements(published)
+          return
+        }
+      } catch (e) {}
+    }
+    setAnnouncements(dummyAnnouncements)
+  }
+
+  useEffect(() => {
+    loadBills()
+    loadAnnouncements()
+
+    window.addEventListener('storage', loadBills)
+    window.addEventListener('focus', loadBills)
+    window.addEventListener('storage', loadAnnouncements)
+    window.addEventListener('focus', loadAnnouncements)
+
+    return () => {
+      window.removeEventListener('storage', loadBills)
+      window.removeEventListener('focus', loadBills)
+      window.removeEventListener('storage', loadAnnouncements)
+      window.removeEventListener('focus', loadAnnouncements)
     }
   }, [])
 
@@ -51,7 +107,7 @@ export default function DashboardPage() {
   const recentPayments = dummyPaymentHistory
     .filter((p) => p.status === 'paid' || p.status === 'success')
     .slice(0, 3)
-  const recentAnnouncements = dummyAnnouncements.slice(0, 3)
+  const recentAnnouncements = announcements.slice(0, 3)
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-6">
@@ -211,25 +267,26 @@ export default function DashboardPage() {
           </div>
           <div className="space-y-3">
             {recentAnnouncements.map((announcement) => (
-              <div
+              <Link
                 key={announcement.id}
-                className="flex items-start gap-3 p-3 rounded-2xl hover:bg-cream-100 transition-colors"
+                href="/info-apartemen"
+                className="flex items-start gap-3 p-3 rounded-2xl hover:bg-cream-100 transition-colors group cursor-pointer"
               >
                 <div
                   className={`w-2.5 h-2.5 rounded-full mt-1.5 flex-shrink-0 ${
-                    categoryDots[announcement.category] || 'bg-gray-400'
+                    categoryDots[normalizeCategory(announcement.category)] || 'bg-gray-400'
                   }`}
                 />
                 <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-gray-900 text-sm">{announcement.title}</p>
+                  <p className="font-semibold text-gray-900 text-sm group-hover:text-[#8B6914] transition-colors">{announcement.title}</p>
                   <p className="text-xs text-gray-500 mt-0.5 line-clamp-1">
-                    {announcement.description}
+                    {announcement.content || announcement.description}
                   </p>
                 </div>
                 <span className="text-xs text-gray-400 whitespace-nowrap flex-shrink-0">
-                  {formatShortDate(announcement.published_at)}
+                  {displayDate(announcement)}
                 </span>
-              </div>
+              </Link>
             ))}
           </div>
         </motion.div>

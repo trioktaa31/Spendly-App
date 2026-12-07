@@ -26,7 +26,14 @@ import {
   Camera,
   Plus,
 } from 'lucide-react'
-import { dummyComplaints, AdminComplaintItem } from '@/lib/dummy-admin-data'
+import { dummyComplaints, AdminComplaintItem, ComplaintProgressLog } from '@/lib/dummy-admin-data'
+import {
+  STORAGE_KEYS,
+  readStorage,
+  writeStorage,
+  formatNowWIB,
+  getInitialComplaints,
+} from '@/lib/sync-storage'
 
 const categoryConfig: Record<string, { label: string; icon: any; color: string }> = {
   plumbing: { label: 'Pipa / Air', icon: Droplets, color: 'text-blue-600 bg-blue-100' },
@@ -79,9 +86,32 @@ export default function PengaduanPage() {
   const [newTechnician, setNewTechnician] = useState('Belum Ditugaskan')
   const [newNotes, setNewNotes] = useState('')
 
+  const persistComplaints = (updated: AdminComplaintItem[]) => {
+    setComplaints(updated)
+    const remainingNew = updated.filter((c) => c.status === 'baru').length
+    localStorage.setItem(STORAGE_KEYS.COMPLAINT_COUNT, String(remainingNew))
+    writeStorage(STORAGE_KEYS.COMPLAINTS, updated)
+  }
+
   const handleCreateComplaint = (e: React.FormEvent) => {
     e.preventDefault()
     if (!newTitle || !newDescription) return
+
+    const nowText = formatNowWIB()
+    const initialStatus: AdminComplaintItem['status'] =
+      newTechnician !== 'Belum Ditugaskan' ? 'proses' : 'baru'
+
+    const logs: ComplaintProgressLog[] = [
+      {
+        time: nowText,
+        message:
+          newTechnician !== 'Belum Ditugaskan'
+            ? `Tiket dibuat pengelola dan langsung menugaskan ${newTechnician}.`
+            : 'Tiket pengaduan dicatat pengelola dan menunggu penugasan teknisi.',
+        actor: 'Admin',
+        status: initialStatus,
+      },
+    ]
 
     const newTicket: AdminComplaintItem = {
       id: `c-${Date.now()}`,
@@ -95,16 +125,16 @@ export default function PengaduanPage() {
       title: newTitle,
       description: newDescription,
       priority: newPriority,
-      status: 'baru',
-      createdAt: 'Hari ini, baru saja',
+      status: initialStatus,
+      createdAt: nowText,
+      updatedAt: nowText,
       assignedTechnician: newTechnician,
       notes: newNotes,
+      progressLogs: logs,
     }
 
     const updated = [newTicket, ...complaints]
-    setComplaints(updated)
-    localStorage.setItem('spendly_complaints', JSON.stringify(updated))
-    localStorage.setItem('spendly_complaint_count', String(updated.filter(c => c.status === 'baru').length))
+    persistComplaints(updated)
 
     setIsNewModalOpen(false)
     setNewTitle('')
@@ -113,12 +143,19 @@ export default function PengaduanPage() {
     showToast(`Pengaduan untuk Unit ${newUnit} (${newResidentName}) berhasil dicatat & masuk ke portal penghuni!`)
   }
 
+  const loadComplaints = () => {
+    const loaded = readStorage<AdminComplaintItem[]>(STORAGE_KEYS.COMPLAINTS, getInitialComplaints())
+    setComplaints(loaded)
+    setSelectedComplaint((prev) => (prev ? loaded.find((c) => c.id === prev.id) || prev : null))
+  }
+
   useEffect(() => {
-    const saved = localStorage.getItem('spendly_complaints')
-    if (saved) {
-      try {
-        setComplaints(JSON.parse(saved))
-      } catch (e) {}
+    loadComplaints()
+    window.addEventListener('storage', loadComplaints)
+    window.addEventListener('focus', loadComplaints)
+    return () => {
+      window.removeEventListener('storage', loadComplaints)
+      window.removeEventListener('focus', loadComplaints)
     }
   }, [])
 
@@ -144,28 +181,100 @@ export default function PengaduanPage() {
   const countByStatus = (s: string) => complaints.filter(c => c.status === s).length
 
   const handleStatusChange = (id: string, newStatus: 'baru' | 'proses' | 'selesai') => {
-    setComplaints(prev => {
-      const updated = prev.map(c => (c.id === id ? { ...c, status: newStatus } : c))
-      const remainingNew = updated.filter(c => c.status === 'baru').length
-      localStorage.setItem('spendly_complaints', JSON.stringify(updated))
-      localStorage.setItem('spendly_complaint_count', String(remainingNew))
-      return updated
-    })
-    if (selectedComplaint?.id === id) {
-      setSelectedComplaint(prev => prev ? { ...prev, status: newStatus } : null)
-    }
+    const nowText = formatNowWIB()
     const statusLabel = statusConfig[newStatus].label
-    showToast(`Status tiket berhasil diperbarui menjadi "${statusLabel}"`)
+    const statusMessageMap: Record<string, string> = {
+      baru: 'Status tiket dikembalikan ke antrean Baru.',
+      proses: 'Teknisi mulai menangani dan melakukan perbaikan di lokasi.',
+      selesai: 'Perbaikan telah diselesaikan oleh tim teknisi dan pengelola.',
+    }
+
+    const updated = complaints.map((c) => {
+      if (c.id !== id) return c
+      const nextLog: ComplaintProgressLog = {
+        time: nowText,
+        message: statusMessageMap[newStatus],
+        actor: 'Admin',
+        status: newStatus,
+      }
+      return {
+        ...c,
+        status: newStatus,
+        updatedAt: nowText,
+        progressLogs: [...(c.progressLogs || []), nextLog],
+      }
+    })
+
+    persistComplaints(updated)
+    if (selectedComplaint?.id === id) {
+      setSelectedComplaint(updated.find((c) => c.id === id) || null)
+    }
+    showToast(`Status tiket berhasil diperbarui menjadi "${statusLabel}" & otomatis tampil di portal penghuni`)
   }
 
   const handleTechnicianChange = (id: string, tech: string) => {
-    setComplaints(prev =>
-      prev.map(c => (c.id === id ? { ...c, assignedTechnician: tech } : c))
-    )
+    const nowText = formatNowWIB()
+    const updated = complaints.map((c) => {
+      if (c.id !== id) return c
+      const nextStatus: AdminComplaintItem['status'] =
+        c.status === 'baru' && tech !== 'Belum Ditugaskan' ? 'proses' : c.status
+      const nextLog: ComplaintProgressLog = {
+        time: nowText,
+        message:
+          tech === 'Belum Ditugaskan'
+            ? 'Penugasan teknisi dilepas oleh admin.'
+            : `Teknisi ${tech} ditugaskan untuk melakukan pengecekan & perbaikan.`,
+        actor: 'Admin',
+        status: nextStatus,
+      }
+      return {
+        ...c,
+        assignedTechnician: tech,
+        status: nextStatus,
+        updatedAt: nowText,
+        progressLogs: [...(c.progressLogs || []), nextLog],
+      }
+    })
+
+    persistComplaints(updated)
     if (selectedComplaint?.id === id) {
-      setSelectedComplaint(prev => prev ? { ...prev, assignedTechnician: tech } : null)
+      setSelectedComplaint(updated.find((c) => c.id === id) || null)
     }
-    showToast(`Teknisi "${tech}" berhasil ditugaskan untuk tiket ini`)
+    showToast(`Teknisi "${tech}" berhasil ditugaskan & progres perbaikan diperbarui ke penghuni`)
+  }
+
+  const handleUpdateProgress = (id: string, message: string, eta?: string) => {
+    if (!message.trim() && !eta?.trim()) return
+    const nowText = formatNowWIB()
+    const updated = complaints.map((c) => {
+      if (c.id !== id) return c
+      const nextStatus: AdminComplaintItem['status'] = c.status === 'baru' ? 'proses' : c.status
+      const nextLogs = message.trim()
+        ? [
+            ...(c.progressLogs || []),
+            {
+              time: nowText,
+              message: message.trim(),
+              actor: 'Teknisi' as const,
+              status: nextStatus,
+            },
+          ]
+        : c.progressLogs || []
+      return {
+        ...c,
+        status: nextStatus,
+        notes: message.trim() || c.notes,
+        estimatedCompletion: eta?.trim() || c.estimatedCompletion,
+        updatedAt: nowText,
+        progressLogs: nextLogs,
+      }
+    })
+
+    persistComplaints(updated)
+    if (selectedComplaint?.id === id) {
+      setSelectedComplaint(updated.find((c) => c.id === id) || null)
+    }
+    showToast('Catatan progres perbaikan berhasil dikirim dan tampil langsung di portal penghuni!')
   }
 
   const statusTabs = [
@@ -420,6 +529,7 @@ export default function PengaduanPage() {
                 onClose={() => setSelectedComplaint(null)}
                 onStatusChange={handleStatusChange}
                 onTechnicianChange={handleTechnicianChange}
+                onUpdateProgress={handleUpdateProgress}
               />
             </motion.div>
           </>
@@ -606,17 +716,28 @@ function DetailModal({
   onClose,
   onStatusChange,
   onTechnicianChange,
+  onUpdateProgress,
 }: {
   complaint: AdminComplaintItem
   onClose: () => void
   onStatusChange: (id: string, status: 'baru' | 'proses' | 'selesai') => void
   onTechnicianChange: (id: string, tech: string) => void
+  onUpdateProgress: (id: string, message: string, eta?: string) => void
 }) {
+  const [progressNote, setProgressNote] = useState('')
+  const [progressEta, setProgressEta] = useState(complaint.estimatedCompletion || '')
   const cat = categoryConfig[complaint.category]
   const pri = priorityConfig[complaint.priority]
   const stat = statusConfig[complaint.status]
   const StatIcon = stat.icon
   const CatIcon = cat.icon
+
+  const submitProgress = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!progressNote.trim() && !progressEta.trim()) return
+    onUpdateProgress(complaint.id, progressNote, progressEta)
+    setProgressNote('')
+  }
 
   return (
     <div className="p-6 space-y-5">
@@ -629,6 +750,11 @@ function DetailModal({
               <span className={`w-1.5 h-1.5 rounded-full ${pri.dotColor}`}></span>
               {pri.label}
             </span>
+            {complaint.residentConfirmed && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                <CheckCircle2 className="w-3 h-3" /> Dikonfirmasi Penghuni
+              </span>
+            )}
           </div>
           <h2 className="text-base font-bold text-gray-900">{complaint.title}</h2>
         </div>
@@ -647,6 +773,12 @@ function DetailModal({
           <StatIcon className="w-3.5 h-3.5" />
           {stat.label}
         </span>
+        {complaint.estimatedCompletion && (
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100">
+            <Clock className="w-3.5 h-3.5" />
+            Estimasi: {complaint.estimatedCompletion}
+          </span>
+        )}
       </div>
 
       {/* Resident Info */}
@@ -704,16 +836,37 @@ function DetailModal({
       {/* Notes */}
       {complaint.notes && (
         <div>
-          <h4 className="text-xs font-bold text-gray-700 mb-2">Catatan</h4>
+          <h4 className="text-xs font-bold text-gray-700 mb-2">Catatan Terkini</h4>
           <p className="text-xs text-gray-600 bg-amber-50 rounded-xl p-3 border border-amber-100 leading-relaxed">
             {complaint.notes}
           </p>
         </div>
       )}
 
+      {/* Timeline Progres Perbaikan */}
+      {complaint.progressLogs && complaint.progressLogs.length > 0 && (
+        <div>
+          <h4 className="text-xs font-bold text-gray-700 mb-2">Riwayat Progres Perbaikan</h4>
+          <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+            {complaint.progressLogs.map((log, idx) => (
+              <div key={idx} className="flex items-start gap-2.5 text-[11px] bg-cream-50/70 p-2.5 rounded-xl border border-cream-200">
+                <span className="w-2 h-2 rounded-full bg-[#8B6914] mt-1 flex-shrink-0" />
+                <div className="flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-gray-800">{log.actor}</span>
+                    <span className="text-[10px] text-gray-400">{log.time}</span>
+                  </div>
+                  <p className="text-gray-600 mt-0.5">{log.message}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Action Controls */}
       <div className="border-t border-cream-200 pt-4 space-y-3">
-        <h4 className="text-xs font-bold text-gray-700">Tindakan Pengelola</h4>
+        <h4 className="text-xs font-bold text-gray-700">Tindakan Pengelola &amp; Update Progres ke Penghuni</h4>
 
         {/* Assign Technician */}
         <div>
@@ -731,6 +884,33 @@ function DetailModal({
             <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
           </div>
         </div>
+
+        {/* Form Update Progres Perbaikan & Estimasi */}
+        <form onSubmit={submitProgress} className="p-3 bg-cream-50/80 rounded-2xl border border-cream-200 space-y-2.5">
+          <label className="text-[10px] font-bold text-[#8B6914] block">
+            Kirim Pembaruan Progres ke Penghuni
+          </label>
+          <input
+            type="text"
+            placeholder="Estimasi selesai (contoh: Hari ini, 16:00 WIB)"
+            value={progressEta}
+            onChange={(e) => setProgressEta(e.target.value)}
+            className="w-full p-2 text-xs bg-white border border-cream-300 rounded-xl focus:outline-none"
+          />
+          <textarea
+            rows={2}
+            placeholder="Contoh: Teknisi sedang mengganti seal karet pipa dan mengecek tekanan air..."
+            value={progressNote}
+            onChange={(e) => setProgressNote(e.target.value)}
+            className="w-full p-2 text-xs bg-white border border-cream-300 rounded-xl focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="w-full py-2 bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold rounded-xl transition-all"
+          >
+            Simpan &amp; Tampilkan Progres ke Penghuni
+          </button>
+        </form>
 
         {/* Change Status */}
         <div>

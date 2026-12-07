@@ -296,6 +296,13 @@ export const dummyUnits: AdminUnitItem[] = [
 ]
 
 // Data Pengaduan & Keluhan dari Penghuni (Apartment Maintenance Helpdesk)
+export interface ComplaintProgressLog {
+  time: string
+  message: string
+  actor: 'Admin' | 'Teknisi' | 'Penghuni'
+  status: 'baru' | 'proses' | 'selesai'
+}
+
 export interface AdminComplaintItem {
   id: string
   ticketNumber: string
@@ -311,8 +318,12 @@ export interface AdminComplaintItem {
   priority: 'darurat' | 'tinggi' | 'normal'
   status: 'baru' | 'proses' | 'selesai'
   createdAt: string
+  updatedAt?: string
   assignedTechnician?: string
+  estimatedCompletion?: string
   notes?: string
+  residentConfirmed?: boolean
+  progressLogs?: ComplaintProgressLog[]
 }
 
 export const dummyComplaints: AdminComplaintItem[] = [
@@ -331,8 +342,17 @@ export const dummyComplaints: AdminComplaintItem[] = [
     priority: 'darurat',
     status: 'baru',
     createdAt: 'Hari ini, 10:15 WIB',
+    updatedAt: 'Hari ini, 10:15 WIB',
     assignedTechnician: 'Belum Ditugaskan',
     notes: 'Penghuni minta teknisi datang di atas jam 13:00 WIB.',
+    progressLogs: [
+      {
+        time: 'Hari ini, 10:15 WIB',
+        message: 'Tiket pengaduan masuk dari Unit A-12/05 dan sedang menunggu penugasan teknisi.',
+        actor: 'Penghuni',
+        status: 'baru',
+      },
+    ],
   },
   {
     id: 'c-2',
@@ -348,8 +368,24 @@ export const dummyComplaints: AdminComplaintItem[] = [
     priority: 'tinggi',
     status: 'proses',
     createdAt: 'Kemarin, 16:30 WIB',
+    updatedAt: 'Hari ini, 09:00 WIB',
     assignedTechnician: 'Pak Budi (Teknisi Lift & IT)',
+    estimatedCompletion: 'Hari ini, 16:00 WIB',
     notes: 'Sedang diperiksa modul pembaca RFID lift bersama vendor.',
+    progressLogs: [
+      {
+        time: 'Kemarin, 16:30 WIB',
+        message: 'Laporan diterima oleh tim Building Management.',
+        actor: 'Penghuni',
+        status: 'baru',
+      },
+      {
+        time: 'Hari ini, 09:00 WIB',
+        message: 'Pak Budi ditugaskan dan sedang memeriksa modul pembaca RFID lift bersama vendor.',
+        actor: 'Admin',
+        status: 'proses',
+      },
+    ],
   },
   {
     id: 'c-3',
@@ -366,8 +402,17 @@ export const dummyComplaints: AdminComplaintItem[] = [
     priority: 'tinggi',
     status: 'baru',
     createdAt: 'Hari ini, 08:45 WIB',
+    updatedAt: 'Hari ini, 08:45 WIB',
     assignedTechnician: 'Belum Ditugaskan',
     notes: 'Penyewa meminta konfirmasi jadwal kunjungan teknisi AC via WhatsApp.',
+    progressLogs: [
+      {
+        time: 'Hari ini, 08:45 WIB',
+        message: 'Laporan gangguan AC diterima dan masuk antrean penugasan.',
+        actor: 'Penghuni',
+        status: 'baru',
+      },
+    ],
   },
   {
     id: 'c-4',
@@ -383,8 +428,130 @@ export const dummyComplaints: AdminComplaintItem[] = [
     priority: 'normal',
     status: 'selesai',
     createdAt: '12 Nov 2026',
+    updatedAt: '12 Nov 2026, 15:20 WIB',
     assignedTechnician: 'Pak Yanto (Teknisi Listrik)',
     notes: 'Bohlam LED sudah diganti baru dan berfungsi normal.',
+    residentConfirmed: true,
+    progressLogs: [
+      {
+        time: '12 Nov 2026, 09:00 WIB',
+        message: 'Laporan diterima pengelola.',
+        actor: 'Penghuni',
+        status: 'baru',
+      },
+      {
+        time: '12 Nov 2026, 11:30 WIB',
+        message: 'Pak Yanto menuju lokasi untuk pengecekan instalasi.',
+        actor: 'Teknisi',
+        status: 'proses',
+      },
+      {
+        time: '12 Nov 2026, 15:20 WIB',
+        message: 'Bohlam LED sudah diganti baru dan berfungsi normal.',
+        actor: 'Teknisi',
+        status: 'selesai',
+      },
+    ],
+  },
+]
+
+export interface AdminPackageItem {
+  id: string
+  unit: string
+  owner: string
+  type: 'gofood' | 'shopeefood' | 'grabfood' | 'paket'
+  sender: string
+  trackingNumber: string | null
+  time: string
+  arrived_at: string
+  notes: string
+  status: 'di_lobby' | 'sudah_diambil'
+}
+
+export const dummyAdminPackages: AdminPackageItem[] = [
+  {
+    id: 'p-1',
+    unit: 'A-12/05',
+    owner: 'Okta',
+    type: 'gofood',
+    sender: "McDonald's Sudirman",
+    trackingNumber: null,
+    time: '12:15 WIB',
+    arrived_at: '2026-11-29T12:15:00',
+    notes: 'Driver menunggu di lobby utama Tower A',
+    status: 'di_lobby',
+  },
+  {
+    id: 'p-1b',
+    unit: 'A-12/05',
+    owner: 'Okta',
+    type: 'paket',
+    sender: 'Tokopedia - Elektronik Store',
+    trackingNumber: 'JNE1234567890',
+    time: '10:30 WIB',
+    arrived_at: '2026-11-29T10:30:00',
+    notes: 'Paket besar, dititipkan di meja Concierge Tower A',
+    status: 'di_lobby',
+  },
+  {
+    id: 'p-1c',
+    unit: 'A-12/05',
+    owner: 'Okta',
+    type: 'shopeefood',
+    sender: 'Kopi Kenangan',
+    trackingNumber: null,
+    time: '14:00 WIB',
+    arrived_at: '2026-11-29T14:00:00',
+    notes: 'Disimpan di meja Concierge Tower A',
+    status: 'di_lobby',
+  },
+  {
+    id: 'p-2',
+    unit: 'B-03/11',
+    owner: 'Dr. Budi Santoso',
+    type: 'paket',
+    sender: 'Tokopedia (Elektronik Store)',
+    trackingNumber: 'JNE8899221144',
+    time: '13:30 WIB',
+    arrived_at: '2026-11-29T13:30:00',
+    notes: 'Paket kardus sedang, disimpan di rak A2',
+    status: 'di_lobby',
+  },
+  {
+    id: 'p-3',
+    unit: 'C-08/02',
+    owner: 'Dimas Pratama',
+    type: 'shopeefood',
+    sender: 'Kopi Kenangan Tower B',
+    trackingNumber: null,
+    time: '12:45 WIB',
+    arrived_at: '2026-11-29T12:45:00',
+    notes: 'Titip di meja security lobby',
+    status: 'di_lobby',
+  },
+  {
+    id: 'p-4',
+    unit: 'A-05/07',
+    owner: 'Siti Rahma',
+    type: 'paket',
+    sender: 'Shopee Official Store',
+    trackingNumber: 'SPX09988112',
+    time: '10:10 WIB',
+    arrived_at: '2026-11-29T10:10:00',
+    notes: 'Paket amplop dokumen penting',
+    status: 'sudah_diambil',
+  },
+  {
+    id: 'p-5',
+    unit: 'A-12/05',
+    owner: 'Okta',
+    type: 'paket',
+    sender: 'Shopee - Fashion Hub',
+    trackingNumber: 'SiCepat0098765',
+    time: '09:00 WIB',
+    arrived_at: '2026-11-28T09:00:00',
+    notes: 'Diterima langsung oleh pemilik unit',
+    status: 'sudah_diambil',
   },
 ]
 

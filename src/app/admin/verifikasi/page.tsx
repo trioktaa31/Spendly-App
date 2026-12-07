@@ -20,11 +20,20 @@ export default function VerifikasiPembayaranPage() {
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
   useEffect(() => {
-    const saved = localStorage.getItem('spendly_verification_list')
-    if (saved) {
-      try {
-        setList(JSON.parse(saved))
-      } catch (e) {}
+    const syncList = () => {
+      const saved = localStorage.getItem('spendly_verification_list')
+      if (saved) {
+        try {
+          setList(JSON.parse(saved))
+        } catch (e) {}
+      }
+    }
+    syncList()
+    window.addEventListener('storage', syncList)
+    window.addEventListener('focus', syncList)
+    return () => {
+      window.removeEventListener('storage', syncList)
+      window.removeEventListener('focus', syncList)
     }
   }, [])
 
@@ -34,6 +43,7 @@ export default function VerifikasiPembayaranPage() {
       const remaining = updated.filter(i => i.status === 'menunggu').length
       localStorage.setItem('spendly_verification_list', JSON.stringify(updated))
       localStorage.setItem('spendly_payment_count', String(remaining))
+      window.dispatchEvent(new Event('storage'))
       return updated
     })
     setToastMessage(`Pembayaran Unit ${unit} berhasil diverifikasi & status diubah menjadi Lunas!`)
@@ -45,6 +55,7 @@ export default function VerifikasiPembayaranPage() {
       const updated = prev.map((item) => ({ ...item, status: 'terverifikasi' as const }))
       localStorage.setItem('spendly_verification_list', JSON.stringify(updated))
       localStorage.setItem('spendly_payment_count', '0')
+      window.dispatchEvent(new Event('storage'))
       return updated
     })
     setToastMessage('Semua pembayaran menunggu berhasil diverifikasi serentak!')

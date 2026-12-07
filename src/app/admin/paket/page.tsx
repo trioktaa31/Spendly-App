@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Package,
@@ -15,69 +15,18 @@ import {
   X,
   AlertCircle,
 } from 'lucide-react'
-import { dummyUnits } from '@/lib/dummy-admin-data'
-
-interface AdminPackageItem {
-  id: string
-  unit: string
-  owner: string
-  type: 'gofood' | 'shopeefood' | 'grabfood' | 'paket'
-  sender: string
-  trackingNumber: string | null
-  time: string
-  notes: string
-  status: 'di_lobby' | 'sudah_diambil'
-}
-
-const initialPackages: AdminPackageItem[] = [
-  {
-    id: 'p-1',
-    unit: 'A-12/05',
-    owner: 'Okta',
-    type: 'gofood',
-    sender: "McDonald's Sudirman",
-    trackingNumber: null,
-    time: '14:15 WIB',
-    notes: 'Driver menunggu di lobby utama Tower A',
-    status: 'di_lobby',
-  },
-  {
-    id: 'p-2',
-    unit: 'B-03/11',
-    owner: 'Rina Wulandari',
-    type: 'paket',
-    sender: 'Tokopedia (Elektronik Store)',
-    trackingNumber: 'JNE8899221144',
-    time: '13:30 WIB',
-    notes: 'Paket kardus sedang, disimpan di rak A2',
-    status: 'di_lobby',
-  },
-  {
-    id: 'p-3',
-    unit: 'C-08/02',
-    owner: 'Dimas Pratama',
-    type: 'shopeefood',
-    sender: 'Kopi Kenangan Tower B',
-    trackingNumber: null,
-    time: '12:45 WIB',
-    notes: 'Titip di meja security lobby',
-    status: 'di_lobby',
-  },
-  {
-    id: 'p-4',
-    unit: 'A-05/07',
-    owner: 'Siti Rahma',
-    type: 'paket',
-    sender: 'Shopee Official Store',
-    trackingNumber: 'SPX09988112',
-    time: '10:10 WIB',
-    notes: 'Paket amplop dokumen penting',
-    status: 'sudah_diambil',
-  },
-]
+import { dummyUnits, AdminPackageItem, AdminUnitItem } from '@/lib/dummy-admin-data'
+import {
+  STORAGE_KEYS,
+  readStorage,
+  writeStorage,
+  getInitialPackages,
+  getInitialUnits,
+} from '@/lib/sync-storage'
 
 export default function AdminKelolaPaketPage() {
-  const [packages, setPackages] = useState<AdminPackageItem[]>(initialPackages)
+  const [packages, setPackages] = useState<AdminPackageItem[]>([])
+  const [units, setUnits] = useState<AdminUnitItem[]>(dummyUnits)
   const [search, setSearch] = useState('')
   const [filterType, setFilterType] = useState<'all' | 'di_lobby' | 'sudah_diambil'>('all')
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -90,38 +39,62 @@ export default function AdminKelolaPaketPage() {
   const [trackingNumber, setTrackingNumber] = useState('')
   const [notes, setNotes] = useState('Disimpan di meja concierge lobby')
 
+  const loadData = () => {
+    setPackages(readStorage<AdminPackageItem[]>(STORAGE_KEYS.PACKAGES, getInitialPackages()))
+    setUnits(readStorage<AdminUnitItem[]>(STORAGE_KEYS.UNITS, getInitialUnits()))
+  }
+
+  useEffect(() => {
+    loadData()
+    window.addEventListener('storage', loadData)
+    window.addEventListener('focus', loadData)
+    return () => {
+      window.removeEventListener('storage', loadData)
+      window.removeEventListener('focus', loadData)
+    }
+  }, [])
+
   const handleAddPackage = (e: React.FormEvent) => {
     e.preventDefault()
     if (!sender) return
 
-    const unitInfo = dummyUnits.find((u) => u.unit === selectedUnit)
+    const unitInfo = units.find((u) => u.unit === selectedUnit)
+    const now = new Date()
     const newPkg: AdminPackageItem = {
       id: `p-${Date.now()}`,
       unit: selectedUnit,
-      owner: unitInfo?.owner || 'Penghuni',
+      owner: unitInfo?.occupantName || unitInfo?.owner || 'Penghuni',
       type,
       sender,
       trackingNumber: trackingNumber || null,
-      time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB',
+      time: now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB',
+      arrived_at: now.toISOString(),
       notes,
       status: 'di_lobby',
     }
 
-    setPackages([newPkg, ...packages])
+    const updated = [newPkg, ...packages]
+    setPackages(updated)
+    writeStorage(STORAGE_KEYS.PACKAGES, updated)
     setIsModalOpen(false)
     setSender('')
     setTrackingNumber('')
     setNotes('Disimpan di meja concierge lobby')
 
-    setToastMessage(`Paket untuk Unit ${selectedUnit} (${unitInfo?.owner}) berhasil dicatat dan notifikasi terkirim ke penghuni!`)
+    setToastMessage(`Paket untuk Unit ${selectedUnit} (${unitInfo?.owner || 'Penghuni'}) berhasil dicatat & langsung tampil di portal penghuni!`)
     setTimeout(() => setToastMessage(null), 3500)
   }
 
   const handleMarkPickedUp = (id: string, unit: string) => {
-    setPackages((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, status: 'sudah_diambil' as const } : p))
-    )
+    const updated = packages.map((p) => (p.id === id ? { ...p, status: 'sudah_diambil' as const } : p))
+    setPackages(updated)
+    writeStorage(STORAGE_KEYS.PACKAGES, updated)
     setToastMessage(`Status kiriman Unit ${unit} diperbarui menjadi Sudah Diambil.`)
+    setTimeout(() => setToastMessage(null), 3000)
+  }
+
+  const handleSendWhatsApp = (unit: string, owner: string) => {
+    setToastMessage(`Pengingat WhatsApp terkirim ke penghuni Unit ${unit} (${owner}).`)
     setTimeout(() => setToastMessage(null), 3000)
   }
 
@@ -296,7 +269,7 @@ export default function AdminKelolaPaketPage() {
                       {isDiLobby ? (
                         <div className="flex items-center justify-end gap-2">
                           <button
-                            onClick={() => alert(`Pengingat WhatsApp terkirim ke penghuni Unit ${p.unit} (${p.owner})`)}
+                            onClick={() => handleSendWhatsApp(p.unit, p.owner)}
                             className="px-2.5 py-1 bg-white border border-cream-300 rounded-lg text-gray-600 hover:bg-cream-100 font-semibold text-[11px]"
                           >
                             Kirim WA
@@ -350,7 +323,7 @@ export default function AdminKelolaPaketPage() {
                     onChange={(e) => setSelectedUnit(e.target.value)}
                     className="w-full p-2.5 bg-white border border-cream-300 rounded-xl font-medium"
                   >
-                    {dummyUnits.map((u) => (
+                    {units.map((u) => (
                       <option key={u.id} value={u.unit}>
                         {u.unit} - {u.owner} ({u.tower})
                       </option>

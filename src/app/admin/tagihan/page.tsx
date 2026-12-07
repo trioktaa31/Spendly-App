@@ -115,6 +115,7 @@ export default function KelolaTagihanPage() {
     localStorage.setItem('spendly_resident_bills', JSON.stringify(newBills))
     localStorage.setItem('spendly_resident_published_time', new Date().toLocaleTimeString('id-ID'))
     localStorage.setItem('spendly_unpaid_count', '42')
+    window.dispatchEvent(new Event('storage'))
 
     setNotification(
       `Tagihan sebesar ${formatRupiah(totalTagihan + 150000)} untuk Unit ${currentUnit.unit} (${currentUnit.owner}) berhasil diterbitkan dan langsung masuk ke portal penghuni!`

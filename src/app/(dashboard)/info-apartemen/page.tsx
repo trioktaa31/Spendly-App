@@ -23,8 +23,16 @@ import {
   User,
 } from 'lucide-react'
 import { dummyAnnouncements, dummyResident } from '@/lib/dummy-data'
-import { dummyComplaints } from '@/lib/dummy-admin-data'
+import { dummyComplaints, AdminComplaintItem } from '@/lib/dummy-admin-data'
 import { formatShortDate } from '@/lib/utils'
+import {
+  STORAGE_KEYS,
+  RESIDENT_DEMO_UNIT,
+  readStorage,
+  writeStorage,
+  formatNowWIB,
+  getInitialComplaints,
+} from '@/lib/sync-storage'
 
 const facilities = [
   {
@@ -59,16 +67,16 @@ export default function InfoApartemenPage() {
   const [ticketDescription, setTicketDescription] = useState('')
   const [ticketCategory, setTicketCategory] = useState('air')
   const [ticketSuccess, setTicketSuccess] = useState(false)
-  const [myComplaints, setMyComplaints] = useState<any[]>([])
+  const [myComplaints, setMyComplaints] = useState<AdminComplaintItem[]>([])
+  const [expandedComplaintId, setExpandedComplaintId] = useState<string | null>(null)
   const [announcements, setAnnouncements] = useState<any[]>(dummyAnnouncements)
   const [selectedAnnouncement, setSelectedAnnouncement] = useState<any | null>(null)
 
   // Sinkronisasi otomatis daftar pengaduan unit Okta (A-12/05)
   const loadComplaints = () => {
-    const saved = localStorage.getItem('spendly_complaints')
-    const all = saved ? JSON.parse(saved) : dummyComplaints
+    const all = readStorage<AdminComplaintItem[]>(STORAGE_KEYS.COMPLAINTS, getInitialComplaints())
     // Filter khusus pengaduan untuk unit A-12/05 (Okta)
-    setMyComplaints(all.filter((c: any) => c.unit === 'A-12/05'))
+    setMyComplaints(all.filter((c) => c.unit === RESIDENT_DEMO_UNIT))
   }
 
   // Sinkronisasi pengumuman dari Admin
@@ -133,20 +141,20 @@ export default function InfoApartemenPage() {
     e.preventDefault()
     if (!ticketSubject || !ticketDescription) return
 
-    const categoryMap: Record<string, string> = {
+    const categoryMap: Record<string, AdminComplaintItem['category']> = {
       listrik: 'electricity',
       air: 'plumbing',
       ac: 'ac',
       lainnya: 'facility',
     }
 
-    const saved = localStorage.getItem('spendly_complaints')
-    const currentList = saved ? JSON.parse(saved) : dummyComplaints
+    const currentList = readStorage<AdminComplaintItem[]>(STORAGE_KEYS.COMPLAINTS, getInitialComplaints())
+    const nowText = formatNowWIB()
 
-    const newTicket = {
+    const newTicket: AdminComplaintItem = {
       id: `c-${Date.now()}`,
       ticketNumber: `TKT-2026-0${82 + currentList.length}`,
-      unit: 'A-12/05',
+      unit: RESIDENT_DEMO_UNIT,
       tower: 'Tower A',
       residentName: 'Okta',
       residentPhone: '0812-3456-7891',
@@ -156,22 +164,55 @@ export default function InfoApartemenPage() {
       description: ticketDescription,
       priority: 'tinggi',
       status: 'baru',
-      createdAt: 'Hari ini, baru saja',
+      createdAt: nowText,
+      updatedAt: nowText,
       assignedTechnician: 'Belum Ditugaskan',
       notes: 'Laporan dikirim langsung oleh penghuni dari portal resident.',
+      progressLogs: [
+        {
+          time: nowText,
+          message: 'Tiket perbaikan dikirim oleh penghuni Unit A-12/05 dan menunggu penugasan teknisi.',
+          actor: 'Penghuni',
+          status: 'baru',
+        },
+      ],
     }
 
     const updated = [newTicket, ...currentList]
-    localStorage.setItem('spendly_complaints', JSON.stringify(updated))
-    localStorage.setItem('spendly_complaint_count', String(updated.filter((c: any) => c.status === 'baru').length))
+    localStorage.setItem(STORAGE_KEYS.COMPLAINT_COUNT, String(updated.filter((c) => c.status === 'baru').length))
+    writeStorage(STORAGE_KEYS.COMPLAINTS, updated)
 
-    setMyComplaints(updated.filter((c: any) => c.unit === 'A-12/05'))
+    setMyComplaints(updated.filter((c) => c.unit === RESIDENT_DEMO_UNIT))
     setTicketSuccess(true)
     setTimeout(() => {
       setTicketSubject('')
       setTicketDescription('')
       setTicketSuccess(false)
     }, 3500)
+  }
+
+  const handleConfirmRepair = (id: string) => {
+    const nowText = formatNowWIB()
+    const currentList = readStorage<AdminComplaintItem[]>(STORAGE_KEYS.COMPLAINTS, getInitialComplaints())
+    const updated = currentList.map((c) => {
+      if (c.id !== id) return c
+      return {
+        ...c,
+        residentConfirmed: true,
+        updatedAt: nowText,
+        progressLogs: [
+          ...(c.progressLogs || []),
+          {
+            time: nowText,
+            message: 'Penghuni mengonfirmasi hasil perbaikan sudah berfungsi dengan baik.',
+            actor: 'Penghuni' as const,
+            status: 'selesai' as const,
+          },
+        ],
+      }
+    })
+    writeStorage(STORAGE_KEYS.COMPLAINTS, updated)
+    setMyComplaints(updated.filter((c) => c.unit === RESIDENT_DEMO_UNIT))
   }
 
   const getCategoryBadge = (cat: string) => {
@@ -460,15 +501,15 @@ export default function InfoApartemenPage() {
         )}
       </AnimatePresence>
 
-      {/* Status Pengaduan Unit Saya (A-12/05) */}
-      <div className="glass-card p-6 space-y-4">
+      {/* Status Pengaduan & Progres Perbaikan Unit Saya (A-12/05) */}
+      <div id="perbaikan" className="glass-card p-6 space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-              <MessageSquare className="w-4 h-4 text-[#8B6914]" /> Status Pengaduan Unit {dummyResident.unit_number}
+              <MessageSquare className="w-4 h-4 text-[#8B6914]" /> Progres Perbaikan &amp; Pengaduan Unit {dummyResident.unit_number}
             </h3>
             <p className="text-xs text-gray-500">
-              Pantau progres penanganan kerusakan dan kunjungan teknisi dari manajemen pengelola.
+              Pantau progres penanganan kerusakan, teknisi bertugas, dan estimasi selesai secara real-time.
             </p>
           </div>
           <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-cream-100 text-[#8B6914] border border-cream-300">
@@ -479,50 +520,172 @@ export default function InfoApartemenPage() {
         {myComplaints.length === 0 ? (
           <p className="text-xs text-gray-400 text-center py-4">Belum ada tiket pengaduan aktif.</p>
         ) : (
-          <div className="space-y-3">
-            {myComplaints.map((item) => (
-              <div
-                key={item.id}
-                className="p-4 rounded-2xl bg-white border border-cream-300 shadow-sm space-y-2"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-mono font-bold text-gray-400">{item.ticketNumber}</span>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        item.status === 'baru'
-                          ? 'bg-red-100 text-red-700'
+          <div className="space-y-4">
+            {myComplaints.map((item) => {
+              const stepIndex = item.status === 'baru' ? 1 : item.status === 'proses' ? 2 : 3
+              const isExpanded = expandedComplaintId === item.id
+              const logs = item.progressLogs || []
+
+              return (
+                <div
+                  key={item.id}
+                  className="p-5 rounded-2xl bg-white border border-cream-300 shadow-sm space-y-3.5 transition-all"
+                >
+                  {/* Header Status */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[10px] font-mono font-bold text-gray-400">{item.ticketNumber}</span>
+                      <span
+                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                          item.status === 'baru'
+                            ? 'bg-red-100 text-red-700'
+                            : item.status === 'proses'
+                            ? 'bg-amber-100 text-amber-700'
+                            : 'bg-emerald-100 text-emerald-700'
+                        }`}
+                      >
+                        {item.status === 'baru'
+                          ? 'Menunggu Penugasan'
                           : item.status === 'proses'
-                          ? 'bg-amber-100 text-amber-700'
-                          : 'bg-emerald-100 text-emerald-700'
-                      }`}
-                    >
-                      {item.status === 'baru'
-                        ? 'Menunggu Penugasan'
-                        : item.status === 'proses'
-                        ? 'Sedang Ditangani'
-                        : 'Selesai'}
-                    </span>
+                          ? 'Sedang Ditangani Teknisi'
+                          : 'Perbaikan Selesai'}
+                      </span>
+                      {item.estimatedCompletion && item.status !== 'selesai' && (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
+                          <Clock className="w-3 h-3" /> Estimasi: {item.estimatedCompletion}
+                        </span>
+                      )}
+                      {item.residentConfirmed && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                          ✓ Sudah Dikonfirmasi Beres
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11px] text-gray-400">{item.updatedAt || item.createdAt}</span>
                   </div>
-                  <span className="text-[11px] text-gray-400">{item.createdAt}</span>
-                </div>
 
-                <h4 className="text-xs font-bold text-gray-900">{item.title}</h4>
-                <p className="text-xs text-gray-600 leading-relaxed">{item.description}</p>
+                  <div>
+                    <h4 className="text-sm font-bold text-gray-900">{item.title}</h4>
+                    <p className="text-xs text-gray-600 leading-relaxed mt-1">{item.description}</p>
+                  </div>
 
-                <div className="pt-2 border-t border-cream-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <span className="text-gray-500 font-semibold flex items-center gap-1">
-                    <Wrench className="w-3 h-3 text-[#8B6914]" />
-                    {item.assignedTechnician || 'Belum Ditugaskan'}
-                  </span>
-                  {item.notes && (
-                    <span className="text-gray-400 italic">
-                      Catatan: {item.notes}
-                    </span>
+                  {/* Visual Progress Stepper */}
+                  <div className="bg-cream-50/70 p-3.5 rounded-xl border border-cream-200">
+                    <div className="grid grid-cols-3 gap-2 items-center relative">
+                      {[
+                        { step: 1, label: 'Laporan Diterima', sub: item.createdAt },
+                        {
+                          step: 2,
+                          label: 'Teknisi Ditangani',
+                          sub:
+                            item.assignedTechnician && item.assignedTechnician !== 'Belum Ditugaskan'
+                              ? item.assignedTechnician.split(' (')[0]
+                              : 'Menunggu penugasan',
+                        },
+                        {
+                          step: 3,
+                          label: 'Perbaikan Selesai',
+                          sub: item.status === 'selesai' ? 'Unit kembali normal' : 'Dalam antrean',
+                        },
+                      ].map((st) => {
+                        const isDone = stepIndex >= st.step
+                        const isActive = stepIndex === st.step && item.status !== 'selesai'
+                        return (
+                          <div key={st.step} className="flex flex-col items-center text-center relative z-10">
+                            <div
+                              className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold transition-all ${
+                                isDone
+                                  ? st.step === 3
+                                    ? 'bg-emerald-600 text-white'
+                                    : isActive
+                                    ? 'bg-amber-500 text-white ring-4 ring-amber-200'
+                                    : 'bg-[#8B6914] text-white'
+                                  : 'bg-gray-200 text-gray-500'
+                              }`}
+                            >
+                              {isDone && !isActive ? '✓' : st.step}
+                            </div>
+                            <span
+                              className={`text-[11px] font-bold mt-1.5 ${
+                                isDone ? 'text-gray-900' : 'text-gray-400'
+                              }`}
+                            >
+                              {st.label}
+                            </span>
+                            <span className="text-[10px] text-gray-500 line-clamp-1">{st.sub}</span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Latest Note + Technician + Timeline Toggle */}
+                  <div className="pt-2 border-t border-cream-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="text-gray-600 font-semibold flex items-center gap-1">
+                        <Wrench className="w-3.5 h-3.5 text-[#8B6914]" />
+                        {item.assignedTechnician || 'Belum Ditugaskan'}
+                      </span>
+                      {item.notes && (
+                        <span className="text-amber-900 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200/70">
+                          Progres: {item.notes}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {item.status === 'selesai' && !item.residentConfirmed && (
+                        <button
+                          type="button"
+                          onClick={() => handleConfirmRepair(item.id)}
+                          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold transition-all shadow-xs active:scale-95"
+                        >
+                          Konfirmasi Perbaikan Beres
+                        </button>
+                      )}
+                      {logs.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setExpandedComplaintId(isExpanded ? null : item.id)}
+                          className="px-3 py-1.5 bg-cream-100 hover:bg-cream-200 text-gray-700 rounded-lg text-[11px] font-semibold border border-cream-300 transition-colors"
+                        >
+                          {isExpanded ? 'Tutup Riwayat' : `Lihat Riwayat (${logs.length})`}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Expandable Timeline Logs */}
+                  {isExpanded && logs.length > 0 && (
+                    <div className="bg-cream-50/60 p-3.5 rounded-xl border border-cream-200 space-y-2">
+                      <p className="text-[11px] font-bold text-gray-700">Log Aktivitas Perbaikan</p>
+                      <div className="space-y-2">
+                        {logs.map((log, idx) => (
+                          <div key={idx} className="flex items-start gap-2.5 text-[11px]">
+                            <span
+                              className={`w-2 h-2 rounded-full mt-1 flex-shrink-0 ${
+                                log.status === 'selesai'
+                                  ? 'bg-emerald-500'
+                                  : log.status === 'proses'
+                                  ? 'bg-amber-500'
+                                  : 'bg-red-500'
+                              }`}
+                            />
+                            <div className="flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-gray-800">{log.actor}</span>
+                                <span className="text-[10px] text-gray-400">{log.time}</span>
+                              </div>
+                              <p className="text-gray-600">{log.message}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   )}
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </div>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -36,6 +36,24 @@ export default function AdminSidebar() {
   const pathname = usePathname()
   const router = useRouter()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [paymentCount, setPaymentCount] = useState(14)
+  const [complaintCount, setComplaintCount] = useState(2)
+
+  useEffect(() => {
+    const syncBadges = () => {
+      const pCount = localStorage.getItem('spendly_payment_count')
+      const cCount = localStorage.getItem('spendly_complaint_count')
+      if (pCount !== null) setPaymentCount(Number(pCount) || 0)
+      if (cCount !== null) setComplaintCount(Number(cCount) || 0)
+    }
+    syncBadges()
+    window.addEventListener('storage', syncBadges)
+    window.addEventListener('focus', syncBadges)
+    return () => {
+      window.removeEventListener('storage', syncBadges)
+      window.removeEventListener('focus', syncBadges)
+    }
+  }, [])
 
   const handleLogout = () => {
     document.cookie = 'spendly_demo=; path=/; max-age=0'
@@ -103,17 +121,26 @@ export default function AdminSidebar() {
                     <item.icon className="w-4 h-4" />
                     <span>{item.label}</span>
                   </div>
-                  {item.badge && (
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        active
-                          ? 'bg-white text-[#8B6914]'
-                          : 'bg-red-500 text-white'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
+                  {(() => {
+                    const liveBadge =
+                      item.href === '/admin/verifikasi'
+                        ? paymentCount > 0 ? String(paymentCount) : null
+                        : item.href === '/admin/pengaduan'
+                        ? complaintCount > 0 ? String(complaintCount) : null
+                        : item.badge || null
+                    if (!liveBadge) return null
+                    return (
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          active
+                            ? 'bg-white text-[#8B6914]'
+                            : 'bg-red-500 text-white'
+                        }`}
+                      >
+                        {liveBadge}
+                      </span>
+                    )
+                  })()}
                 </Link>
               </li>
             )

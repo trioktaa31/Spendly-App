@@ -138,6 +138,7 @@ export default function TagihanPage() {
     const updatedTxs = [newTx, ...currentTxs]
     localStorage.setItem('spendly_verification_list', JSON.stringify(updatedTxs))
     localStorage.setItem('spendly_payment_count', String(updatedTxs.filter((t: any) => t.status === 'menunggu').length))
+    window.dispatchEvent(new Event('storage'))
 
     setIsPaidSuccess(true)
     setTimeout(() => {

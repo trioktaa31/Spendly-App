@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Package,
@@ -16,7 +16,15 @@ import {
   X,
   Sparkles,
 } from 'lucide-react'
-import { dummyPackages, dummyResident } from '@/lib/dummy-data'
+import { dummyResident } from '@/lib/dummy-data'
+import { AdminPackageItem } from '@/lib/dummy-admin-data'
+import {
+  STORAGE_KEYS,
+  RESIDENT_DEMO_UNIT,
+  readStorage,
+  writeStorage,
+  getInitialPackages,
+} from '@/lib/sync-storage'
 
 interface PackageItem {
   id: string
@@ -25,46 +33,56 @@ interface PackageItem {
   tracking_number: string | null
   status: 'arrived' | 'picked_up'
   arrived_at: string
+  timeLabel?: string
   notes: string | null
 }
 
+function mapAdminPkgToResident(p: AdminPackageItem): PackageItem {
+  return {
+    id: p.id,
+    package_type: p.type,
+    sender_name: p.sender,
+    tracking_number: p.trackingNumber,
+    status: p.status === 'di_lobby' ? 'arrived' : 'picked_up',
+    arrived_at: p.arrived_at,
+    timeLabel: p.time,
+    notes: p.notes,
+  }
+}
+
 export default function PaketPage() {
-  const [packages, setPackages] = useState<PackageItem[]>(dummyPackages)
+  const [packages, setPackages] = useState<PackageItem[]>([])
   const [filterType, setFilterType] = useState<'all' | 'food' | 'courier' | 'picked_up'>('all')
   const [searchQuery, setSearchQuery] = useState('')
-  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [toastMessage, setToastMessage] = useState<string | null>(null)
 
-  // New simulated package form
-  const [newType, setNewType] = useState<'paket' | 'gofood' | 'shopeefood'>('gofood')
-  const [newSender, setNewSender] = useState('')
-  const [newTracking, setNewTracking] = useState('')
-  const [newNotes, setNewNotes] = useState('')
-
-  const handleMarkPickedUp = (id: string) => {
-    setPackages((prev) =>
-      prev.map((pkg) => (pkg.id === id ? { ...pkg, status: 'picked_up' } : pkg))
-    )
+  const loadPackages = () => {
+    const all = readStorage<AdminPackageItem[]>(STORAGE_KEYS.PACKAGES, getInitialPackages())
+    const myPkgs = all
+      .filter((p) => p.unit === RESIDENT_DEMO_UNIT)
+      .map(mapAdminPkgToResident)
+    setPackages(myPkgs)
   }
 
-  const handleAddPackage = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newSender) return
-
-    const newPkg: PackageItem = {
-      id: `pkg-${Date.now()}`,
-      package_type: newType,
-      sender_name: newSender,
-      tracking_number: newTracking || null,
-      status: 'arrived',
-      arrived_at: new Date().toISOString(),
-      notes: newNotes || 'Tersimpan di meja Lobby Concierge Tower A',
+  useEffect(() => {
+    loadPackages()
+    window.addEventListener('storage', loadPackages)
+    window.addEventListener('focus', loadPackages)
+    return () => {
+      window.removeEventListener('storage', loadPackages)
+      window.removeEventListener('focus', loadPackages)
     }
+  }, [])
 
-    setPackages([newPkg, ...packages])
-    setIsModalOpen(false)
-    setNewSender('')
-    setNewTracking('')
-    setNewNotes('')
+  const handleMarkPickedUp = (id: string) => {
+    const all = readStorage<AdminPackageItem[]>(STORAGE_KEYS.PACKAGES, getInitialPackages())
+    const updatedAll = all.map((p) =>
+      p.id === id ? { ...p, status: 'sudah_diambil' as const } : p
+    )
+    writeStorage(STORAGE_KEYS.PACKAGES, updatedAll)
+    setPackages(updatedAll.filter((p) => p.unit === RESIDENT_DEMO_UNIT).map(mapAdminPkgToResident))
+    setToastMessage('Terima kasih! Status pengambilan paket sudah dikonfirmasi ke petugas Concierge.')
+    setTimeout(() => setToastMessage(null), 3500)
   }
 
   const filteredPackages = packages.filter((pkg) => {
@@ -155,6 +173,20 @@ export default function PaketPage() {
           <span>Update Otomatis Concierge</span>
         </div>
       </div>
+
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800 text-xs flex items-center gap-3 shadow-sm"
+          >
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+            <span>{toastMessage}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Summary Highlights */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -286,7 +318,7 @@ export default function PaketPage() {
                             {details.label}
                           </span>
                           <span className="text-xs text-gray-400 font-medium flex items-center gap-1">
-                            <Clock className="w-3.5 h-3.5" /> Tiba pukul {formatTime(pkg.arrived_at)}
+                            <Clock className="w-3.5 h-3.5" /> Tiba pukul {pkg.timeLabel || formatTime(pkg.arrived_at)}
                           </span>
                         </div>
 

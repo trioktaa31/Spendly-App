@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Search,
@@ -30,6 +30,15 @@ import {
   TenantPartyInfo,
 } from '@/lib/dummy-admin-data'
 import { formatRupiah } from '@/lib/utils'
+import {
+  STORAGE_KEYS,
+  RESIDENT_DEMO_UNIT,
+  readStorage,
+  writeStorage,
+  getInitialUnits,
+  getInitialResidentBills,
+  getInitialPaymentHistory,
+} from '@/lib/sync-storage'
 
 export default function DataUnitPage() {
   const [units, setUnits] = useState<AdminUnitItem[]>(dummyUnits)
@@ -41,8 +50,34 @@ export default function DataUnitPage() {
   // Modals & Toasts
   const [selectedUnit, setSelectedUnit] = useState<AdminUnitItem | null>(null)
   const [modalTab, setModalTab] = useState<'kepenghunian' | 'tagihan'>('kepenghunian')
+  const [editParking, setEditParking] = useState('')
+  const [editCards, setEditCards] = useState(2)
+  const [editNotes, setEditNotes] = useState('')
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
+
+  const loadUnits = () => {
+    const loaded = readStorage<AdminUnitItem[]>(STORAGE_KEYS.UNITS, getInitialUnits())
+    setUnits(loaded)
+  }
+
+  useEffect(() => {
+    loadUnits()
+    window.addEventListener('storage', loadUnits)
+    window.addEventListener('focus', loadUnits)
+    return () => {
+      window.removeEventListener('storage', loadUnits)
+      window.removeEventListener('focus', loadUnits)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (selectedUnit) {
+      setEditParking(selectedUnit.parkingSlot || '')
+      setEditCards(selectedUnit.accessCardCount)
+      setEditNotes(selectedUnit.conciergeNotes || '')
+    }
+  }, [selectedUnit])
 
   // New unit form state
   const [newUnitNum, setNewUnitNum] = useState('')
@@ -117,7 +152,9 @@ export default function DataUnitPage() {
       conciergeNotes: newConciergeNotes || 'Data unit terdaftar baru.',
     }
 
-    setUnits([newUnit, ...units])
+    const updated = [newUnit, ...units]
+    setUnits(updated)
+    writeStorage(STORAGE_KEYS.UNITS, updated)
     setIsAddModalOpen(false)
     resetAddForm()
     setToastMessage(`Unit ${newUnit.unit} berhasil didaftarkan (${newOccupancyType === 'pemilik' ? 'Dihuni Pemilik' : 'Disewa Pihak 2'}).`)
@@ -146,9 +183,11 @@ export default function DataUnitPage() {
   const handleMarkPaid = (id: string, unitName: string) => {
     setUnits((prev) => {
       const updated = prev.map((u) => (u.id === id ? { ...u, status: 'lunas' as const } : u))
+      writeStorage(STORAGE_KEYS.UNITS, updated)
       const remainingUnpaid = updated.filter((u) => u.status === 'belum_bayar' || u.status === 'menunggak').length
       if (remainingUnpaid === 0) {
         localStorage.setItem('spendly_unpaid_count', '0')
+        window.dispatchEvent(new Event('storage'))
       }
       return updated
     })
@@ -157,8 +196,13 @@ export default function DataUnitPage() {
   }
 
   const handleMarkAllPaid = () => {
-    setUnits((prev) => prev.map((u) => ({ ...u, status: 'lunas' as const })))
+    setUnits((prev) => {
+      const updated = prev.map((u) => ({ ...u, status: 'lunas' as const }))
+      writeStorage(STORAGE_KEYS.UNITS, updated)
+      return updated
+    })
     localStorage.setItem('spendly_unpaid_count', '0')
+    window.dispatchEvent(new Event('storage'))
     setToastMessage('Seluruh unit berhasil ditandai Lunas! Lampu penunggak di dashboard otomatis dinonaktifkan.')
     setTimeout(() => setToastMessage(null), 3500)
   }

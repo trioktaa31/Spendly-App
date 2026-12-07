@@ -218,6 +218,30 @@ export default function AdminDashboardPage() {
         )}
       </div>
 
+      {/* Visual Banner Veloura Residence */}
+      <div className="relative overflow-hidden rounded-3xl border border-cream-300/70 bg-gradient-to-r from-[#FDFBF7] via-[#F7EFE1] to-[#EFE1C6] shadow-sm">
+        <div className="relative z-10 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="max-w-md space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/80 border border-cream-300 text-[10px] font-bold text-[#8B6914] uppercase tracking-wider">
+              Veloura Residence • Tower A, B & C
+            </span>
+            <h2 className="text-lg sm:text-xl font-bold text-gray-900">
+              Pusat Kendali Operasional Apartemen
+            </h2>
+            <p className="text-xs text-gray-600 leading-relaxed">
+              Pantau arus kas iuran IPL, verifikasi pembayaran VA, pengaduan perbaikan unit, serta pengiriman paket penghuni secara real-time.
+            </p>
+          </div>
+          <div className="hidden sm:block w-full md:w-[340px] h-[130px] rounded-2xl overflow-hidden border border-cream-300/60 bg-white/40 flex-shrink-0">
+            <img
+              src="/images/veloura-admin-banner.svg"
+              alt="Ilustrasi Gedung Veloura Residence"
+              className="w-full h-full object-cover"
+            />
+          </div>
+        </div>
+      </div>
+
       {toastMessage && (
         <motion.div
           initial={{ opacity: 0, y: -10 }}

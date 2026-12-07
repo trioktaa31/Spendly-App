@@ -1,0 +1,64 @@
+<svg width="800" height="240" viewBox="0 0 800 240" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="skyGrad" x1="0" y1="0" x2="800" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDFBF7" />
+      <stop offset="50%" stop-color="#F7EFE1" />
+      <stop offset="100%" stop-color="#EFE1C6" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#D4AF37" />
+      <stop offset="100%" stop-color="#8B6914" />
+    </linearGradient>
+    <linearGradient id="towerGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#F2E6D0" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="240" rx="24" fill="url(#skyGrad)" />
+  <circle cx="670" cy="68" r="38" fill="#FDE68A" opacity="0.45" />
+  <circle cx="670" cy="68" r="24" fill="#FCD34D" opacity="0.35" />
+
+  <!-- Left Tower (Tower A) -->
+  <rect x="440" y="55" width="90" height="185" rx="8" fill="url(#towerGrad)" stroke="#D9C39E" stroke-width="1.5" />
+  <rect x="455" y="75" width="18" height="14" rx="2" fill="#C4A265" opacity="0.4" />
+  <rect x="485" y="75" width="18" height="14" rx="2" fill="#C4A265" opacity="0.4" />
+  <rect x="455" y="100" width="18" height="14" rx="2" fill="#C4A265" opacity="0.6" />
+  <rect x="485" y="100" width="18" height="14" rx="2" fill="#C4A265" opacity="0.4" />
+  <rect x="455" y="125" width="18" height="14" rx="2" fill="#C4A265" opacity="0.4" />
+  <rect x="485" y="125" width="18" height="14" rx="2" fill="#C4A265" opacity="0.6" />
+  <rect x="455" y="150" width="18" height="14" rx="2" fill="#C4A265" opacity="0.5" />
+  <rect x="485" y="150" width="18" height="14" rx="2" fill="#C4A265" opacity="0.4" />
+  <rect x="455" y="175" width="18" height="14" rx="2" fill="#C4A265" opacity="0.4" />
+  <rect x="485" y="175" width="18" height="14" rx="2" fill="#C4A265" opacity="0.5" />
+
+  <!-- Center Main Tower (Tower B) -->
+  <rect x="550" y="25" width="110" height="215" rx="10" fill="url(#towerGrad)" stroke="#C4A265" stroke-width="2" />
+  <rect x="590" y="14" width="30" height="12" rx="3" fill="url(#goldGrad)" />
+  <rect x="568" y="45" width="24" height="16" rx="2" fill="#8B6914" opacity="0.25" />
+  <rect x="606" y="45" width="24" height="16" rx="2" fill="#8B6914" opacity="0.45" />
+  <rect x="568" y="72" width="24" height="16" rx="2" fill="#8B6914" opacity="0.45" />
+  <rect x="606" y="72" width="24" height="16" rx="2" fill="#8B6914" opacity="0.25" />
+  <rect x="568" y="99" width="24" height="16" rx="2" fill="#8B6914" opacity="0.3" />
+  <rect x="606" y="99" width="24" height="16" rx="2" fill="#8B6914" opacity="0.5" />
+  <rect x="568" y="126" width="24" height="16" rx="2" fill="#8B6914" opacity="0.5" />
+  <rect x="606" y="126" width="24" height="16" rx="2" fill="#8B6914" opacity="0.3" />
+  <rect x="568" y="153" width="24" height="16" rx="2" fill="#8B6914" opacity="0.3" />
+  <rect x="606" y="153" width="24" height="16" rx="2" fill="#8B6914" opacity="0.4" />
+  <rect x="568" y="180" width="24" height="16" rx="2" fill="#8B6914" opacity="0.4" />
+  <rect x="606" y="180" width="24" height="16" rx="2" fill="#8B6914" opacity="0.3" />
+
+  <!-- Right Tower (Tower C) -->
+  <rect x="680" y="75" width="80" height="165" rx="8" fill="url(#towerGrad)" stroke="#D9C39E" stroke-width="1.5" />
+  <rect x="695" y="95" width="18" height="14" rx="2" fill="#C4A265" opacity="0.4" />
+  <rect x="725" y="95" width="18" height="14" rx="2" fill="#C4A265" opacity="0.5" />
+  <rect x="695" y="120" width="18" height="14" rx="2" fill="#C4A265" opacity="0.5" />
+  <rect x="725" y="120" width="18" height="14" rx="2" fill="#C4A265" opacity="0.4" />
+  <rect x="695" y="145" width="18" height="14" rx="2" fill="#C4A265" opacity="0.4" />
+  <rect x="725" y="145" width="18" height="14" rx="2" fill="#C4A265" opacity="0.6" />
+  <rect x="695" y="170" width="18" height="14" rx="2" fill="#C4A265" opacity="0.4" />
+  <rect x="725" y="170" width="18" height="14" rx="2" fill="#C4A265" opacity="0.4" />
+
+  <!-- Ground greenery -->
+  <ellipse cx="430" cy="240" rx="45" ry="20" fill="#A7C4A0" opacity="0.55" />
+  <ellipse cx="765" cy="240" rx="50" ry="24" fill="#A7C4A0" opacity="0.55" />
+</svg>

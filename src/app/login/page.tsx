@@ -23,36 +23,138 @@ import { createClient } from '@/lib/supabase'
 
 export default function LoginPage() {
   const [role, setRole] = useState<'resident' | 'admin'>('resident')
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
+  const [fullName, setFullName] = useState('')
+  const [unitNumber, setUnitNumber] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [successMsg, setSuccessMsg] = useState('')
   const router = useRouter()
 
-  // Handle standard login form
+  const handleRoleSwitch = (nextRole: 'resident' | 'admin') => {
+    setRole(nextRole)
+    setError('')
+    setSuccessMsg('')
+    if (nextRole === 'admin') {
+      setAuthMode('signin')
+    }
+  }
+
+  // Handle Sign Up khusus Penghuni
+  const handleSignUp = (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    setSuccessMsg('')
+
+    if (!fullName.trim() || !unitNumber.trim() || !email.trim() || password.length < 6) {
+      setError('Mohon lengkapi nama, nomor unit, email, dan password minimal 6 karakter.')
+      return
+    }
+
+    try {
+      const savedRaw = localStorage.getItem('spendly_registered_users')
+      const registered: Array<{
+        name: string
+        unit: string
+        email: string
+        password: string
+        role: 'resident'
+      }> = savedRaw ? JSON.parse(savedRaw) : []
+
+      const normalizedEmail = email.trim().toLowerCase()
+      if (registered.some((u) => u.email.toLowerCase() === normalizedEmail)) {
+        setError('Email tersebut sudah terdaftar. Silakan langsung Sign In.')
+        return
+      }
+
+      const updated = [
+        ...registered,
+        {
+          name: fullName.trim(),
+          unit: unitNumber.trim().toUpperCase(),
+          email: normalizedEmail,
+          password,
+          role: 'resident' as const,
+        },
+      ]
+      localStorage.setItem('spendly_registered_users', JSON.stringify(updated))
+
+      setAuthMode('signin')
+      setPassword('')
+      setSuccessMsg('Pendaftaran akun penghuni berhasil! Silakan Sign In dengan email dan password Anda.')
+    } catch {
+      setError('Gagal menyimpan pendaftaran akun.')
+    }
+  }
+
+  // Handle standard Sign In form
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
     setError('')
+    setSuccessMsg('')
+
+    const normalizedEmail = email.trim().toLowerCase()
 
     // Demo credentials check
     if (
-      (role === 'resident' && email === 'demo@spendly.id') ||
-      (role === 'admin' && email === 'admin@spendly.id')
+      (role === 'resident' && normalizedEmail === 'demo@spendly.id') ||
+      (role === 'admin' && normalizedEmail === 'admin@spendly.id')
     ) {
       handleQuickDemo(role)
       return
     }
 
+    // Check registered resident accounts in localStorage
+    if (role === 'resident') {
+      try {
+        const savedRaw = localStorage.getItem('spendly_registered_users')
+        const registered: Array<{
+          name: string
+          unit: string
+          email: string
+          password: string
+          role: 'resident'
+        }> = savedRaw ? JSON.parse(savedRaw) : []
+
+        const matched = registered.find(
+          (u) => u.email.toLowerCase() === normalizedEmail && u.password === password
+        )
+        if (matched) {
+          document.cookie = 'spendly_demo=true; path=/; max-age=86400'
+          document.cookie = 'spendly_role=resident; path=/; max-age=86400'
+          localStorage.setItem('spendly_demo', 'true')
+          localStorage.setItem(
+            'spendly_user',
+            JSON.stringify({
+              name: matched.name,
+              role: 'resident',
+              email: matched.email,
+              unit: matched.unit,
+            })
+          )
+          router.push('/')
+          router.refresh()
+          return
+        }
+      } catch {}
+    }
+
     try {
       const supabase = createClient()
       const { error: authError } = await supabase.auth.signInWithPassword({
-        email,
+        email: normalizedEmail,
         password,
       })
       if (authError) {
-        setError('Email atau password tidak sesuai')
+        setError(
+          role === 'resident'
+            ? 'Email atau password tidak sesuai. Belum punya akun? Klik Sign Up terlebih dahulu.'
+            : 'Email atau password admin tidak sesuai.'
+        )
       } else {
         document.cookie = 'spendly_demo=true; path=/; max-age=86400'
         document.cookie = `spendly_role=${role}; path=/; max-age=86400`
@@ -60,7 +162,11 @@ export default function LoginPage() {
         router.refresh()
       }
     } catch {
-      setError('Terjadi kesalahan koneksi. Silakan gunakan Mode Demo.')
+      setError(
+        role === 'resident'
+          ? 'Email atau password tidak sesuai. Silakan Sign Up terlebih dahulu atau gunakan Mode Demo.'
+          : 'Email atau password admin tidak sesuai. Silakan gunakan Mode Demo.'
+      )
     } finally {
       setLoading(false)
     }
@@ -194,7 +300,7 @@ export default function LoginPage() {
             <div className="grid grid-cols-2 p-1.5 bg-cream-300/60 rounded-2xl border border-cream-400/50">
               <button
                 type="button"
-                onClick={() => setRole('resident')}
+                onClick={() => handleRoleSwitch('resident')}
                 className={`flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold transition-all ${
                   role === 'resident'
                     ? 'bg-white text-gray-900 shadow-sm'
@@ -207,7 +313,7 @@ export default function LoginPage() {
 
               <button
                 type="button"
-                onClick={() => setRole('admin')}
+                onClick={() => handleRoleSwitch('admin')}
                 className={`flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold transition-all ${
                   role === 'admin'
                     ? 'bg-white text-gray-900 shadow-sm'
@@ -223,18 +329,66 @@ export default function LoginPage() {
           {/* Header Title */}
           <div>
             <h2 className="text-2xl font-extrabold text-gray-900">
-              {role === 'resident' ? 'Selamat Datang, Penghuni 👋' : 'Panel Manajemen Gedung 🏢'}
+              {role === 'resident'
+                ? authMode === 'signup'
+                  ? 'Daftar Akun Penghuni 📝'
+                  : 'Selamat Datang, Penghuni 👋'
+                : 'Panel Manajemen Gedung 🏢'}
             </h2>
             <p className="text-xs text-gray-500 mt-1">
               {role === 'resident'
-                ? 'Masuk untuk mengelola tagihan unit apartemen Anda'
+                ? authMode === 'signup'
+                  ? 'Buat akun baru menggunakan Gmail dan nomor unit apartemen Anda'
+                  : 'Masuk untuk mengelola tagihan unit apartemen Anda'
                 : 'Masuk sebagai staf atau pengelola untuk mengontrol operasional gedung'}
             </p>
           </div>
 
+          {/* Sign In / Sign Up Switcher khusus Penghuni */}
+          {role === 'resident' && (
+            <div className="grid grid-cols-2 p-1 bg-cream-200/80 rounded-xl border border-cream-300/70 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('signin')
+                  setError('')
+                }}
+                className={`py-2 rounded-lg transition-all ${
+                  authMode === 'signin'
+                    ? 'bg-[#8B6914] text-white shadow-sm'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                Sign In (Masuk)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('signup')
+                  setError('')
+                  setSuccessMsg('')
+                }}
+                className={`py-2 rounded-lg transition-all ${
+                  authMode === 'signup'
+                    ? 'bg-[#8B6914] text-white shadow-sm'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                Sign Up (Daftar)
+              </button>
+            </div>
+          )}
+
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-2.5 rounded-xl text-xs">
               {error}
+            </div>
+          )}
+
+          {successMsg && (
+            <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-2.5 rounded-xl text-xs flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-600" />
+              <span>{successMsg}</span>
             </div>
           )}
 
@@ -279,17 +433,46 @@ export default function LoginPage() {
             <div className="flex-1 h-px bg-cream-300" />
           </div>
 
-          {/* Login Form */}
-          <form onSubmit={handleLogin} className="space-y-4 text-xs">
+          {/* Login / Sign Up Form */}
+          <form onSubmit={role === 'resident' && authMode === 'signup' ? handleSignUp : handleLogin} className="space-y-4 text-xs">
+            {role === 'resident' && authMode === 'signup' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-gray-700 block mb-1">Nama Lengkap</label>
+                  <input
+                    type="text"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Contoh: Okta"
+                    required
+                    className="w-full px-3.5 py-3 bg-white border border-cream-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#8B6914] text-gray-900"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-gray-700 block mb-1">Nomor Unit</label>
+                  <input
+                    type="text"
+                    value={unitNumber}
+                    onChange={(e) => setUnitNumber(e.target.value)}
+                    placeholder="Contoh: A-12/05"
+                    required
+                    className="w-full px-3.5 py-3 bg-white border border-cream-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#8B6914] text-gray-900"
+                  />
+                </div>
+              </div>
+            )}
+
             <div>
-              <label className="font-semibold text-gray-700 block mb-1">Email Terdaftar</label>
+              <label className="font-semibold text-gray-700 block mb-1">
+                {role === 'resident' ? 'Email / Gmail' : 'Email Terdaftar'}
+              </label>
               <div className="relative">
                 <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder={role === 'resident' ? 'demo@spendly.id' : 'admin@spendly.id'}
+                  placeholder={role === 'resident' ? 'nama@gmail.com atau demo@spendly.id' : 'admin@spendly.id'}
                   required
                   className="w-full pl-10 pr-4 py-3 bg-white border border-cream-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#8B6914] text-gray-900"
                 />
@@ -304,7 +487,7 @@ export default function LoginPage() {
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Masukkan password"
+                  placeholder={authMode === 'signup' ? 'Minimal 6 karakter' : 'Masukkan password'}
                   required
                   className="w-full pl-10 pr-10 py-3 bg-white border border-cream-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#8B6914] text-gray-900"
                 />
@@ -323,7 +506,11 @@ export default function LoginPage() {
               disabled={loading}
               className="w-full py-3 bg-white border border-cream-400 text-gray-800 rounded-xl font-bold hover:bg-cream-100 transition-all flex items-center justify-center gap-2"
             >
-              {loading ? 'Memproses...' : 'Masuk'}
+              {loading
+                ? 'Memproses...'
+                : role === 'resident' && authMode === 'signup'
+                ? 'Sign Up — Daftar Akun Penghuni'
+                : 'Sign In — Masuk'}
             </button>
           </form>
 

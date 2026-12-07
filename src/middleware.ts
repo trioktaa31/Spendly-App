@@ -11,13 +11,14 @@ export async function middleware(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 
-  // If Supabase environment variables are missing, default to demo mode gracefully
+  // If Supabase environment variables are missing, require explicit login via cookie before entering portal
   if (!supabaseUrl || !supabaseAnonKey || supabaseUrl === 'your_supabase_project_url') {
-    const response = NextResponse.next()
-    if (!isDemo) {
-      response.cookies.set('spendly_demo', 'true', { path: '/', maxAge: 86400 * 30 })
+    if (!isDemo && !isLoginPath && !isAuthPath) {
+      const url = request.nextUrl.clone()
+      url.pathname = '/login'
+      return NextResponse.redirect(url)
     }
-    return response
+    return NextResponse.next()
   }
 
   let supabaseResponse = NextResponse.next({ request })
@@ -52,11 +53,12 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(url)
     }
   } catch {
-    const response = NextResponse.next()
-    if (!isDemo) {
-      response.cookies.set('spendly_demo', 'true', { path: '/', maxAge: 86400 * 30 })
+    if (!isDemo && !isLoginPath && !isAuthPath) {
+      const url = request.nextUrl.clone()
+      url.pathname = '/login'
+      return NextResponse.redirect(url)
     }
-    return response
+    return NextResponse.next()
   }
 
   return supabaseResponse

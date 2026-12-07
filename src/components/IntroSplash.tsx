@@ -1,12 +1,15 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { usePathname, useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Building2, Sparkles, ArrowRight } from 'lucide-react'
 
 const INTRO_DURATION_MS = 5000
 
 export default function IntroSplash({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname()
+  const router = useRouter()
   const [showIntro, setShowIntro] = useState<boolean | null>(null)
   const [progress, setProgress] = useState(0)
   const [secondsLeft, setSecondsLeft] = useState(5)
@@ -19,6 +22,14 @@ export default function IntroSplash({ children }: { children: React.ReactNode })
       setShowIntro(false)
       return
     }
+
+    // Pastikan sesi baru selalu masuk ke halaman /login setelah intro 5 detik
+    if (pathname !== '/login') {
+      document.cookie = 'spendly_demo=; path=/; max-age=0'
+      document.cookie = 'spendly_role=; path=/; max-age=0'
+      router.replace('/login')
+    }
+
     setShowIntro(true)
 
     const startTime = performance.now()
@@ -33,6 +44,9 @@ export default function IntroSplash({ children }: { children: React.ReactNode })
       if (elapsed >= INTRO_DURATION_MS) {
         sessionStorage.setItem('spendly_intro_seen', 'true')
         setShowIntro(false)
+        if (window.location.pathname !== '/login') {
+          router.replace('/login')
+        }
         return
       }
       rafId = requestAnimationFrame(tick)
@@ -40,7 +54,7 @@ export default function IntroSplash({ children }: { children: React.ReactNode })
 
     rafId = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(rafId)
-  }, [])
+  }, [pathname, router])
 
   // Animasi partikel emas & cahaya arsitektural 60fps di canvas
   useEffect(() => {
@@ -106,6 +120,9 @@ export default function IntroSplash({ children }: { children: React.ReactNode })
   const handleSkip = () => {
     sessionStorage.setItem('spendly_intro_seen', 'true')
     setShowIntro(false)
+    if (window.location.pathname !== '/login') {
+      router.replace('/login')
+    }
   }
 
   return (

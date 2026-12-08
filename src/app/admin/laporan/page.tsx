@@ -16,7 +16,7 @@ import {
   Clock,
   Plus,
 } from 'lucide-react'
-import { dummyDebtors, dummyUnits } from '@/lib/dummy-admin-data'
+import { dummyDebtors, dummyUnits, dummyVerificationList } from '@/lib/dummy-admin-data'
 import { formatRupiah } from '@/lib/utils'
 
 interface ReportRow {
@@ -123,14 +123,29 @@ export default function LaporanAdminPage() {
   const [newRemUnitId, setNewRemUnitId] = useState(dummyUnits[0].id)
   const [newRemDuration, setNewRemDuration] = useState('1 bulan')
   const [newRemAmount, setNewRemAmount] = useState<number>(2850000)
+  const [verifiedTxs, setVerifiedTxs] = useState(dummyVerificationList)
+  const [unitsList, setUnitsList] = useState(dummyUnits)
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('spendly_sent_reminders')
-      if (saved) setSentReminders(JSON.parse(saved))
-      const savedCustom = localStorage.getItem('spendly_custom_debtors')
-      if (savedCustom) setCustomDebtors(JSON.parse(savedCustom))
-    } catch {}
+    const syncReportSources = () => {
+      try {
+        const saved = localStorage.getItem('spendly_sent_reminders')
+        if (saved) setSentReminders(JSON.parse(saved))
+        const savedCustom = localStorage.getItem('spendly_custom_debtors')
+        if (savedCustom) setCustomDebtors(JSON.parse(savedCustom))
+        const savedVerif = localStorage.getItem('spendly_verification_list')
+        if (savedVerif) setVerifiedTxs(JSON.parse(savedVerif))
+        const savedUnits = localStorage.getItem('spendly_units')
+        if (savedUnits) setUnitsList(JSON.parse(savedUnits))
+      } catch {}
+    }
+    syncReportSources()
+    window.addEventListener('storage', syncReportSources)
+    window.addEventListener('focus', syncReportSources)
+    return () => {
+      window.removeEventListener('storage', syncReportSources)
+      window.removeEventListener('focus', syncReportSources)
+    }
   }, [])
 
   const periodData = PERIOD_REPORT_DATA[periode] || PERIOD_REPORT_DATA['November 2026']
@@ -143,6 +158,63 @@ export default function LaporanAdminPage() {
   const totalTunggakan = visibleRows.reduce((s, r) => s + r.tunggakan, 0)
   const totalPct = totalTerbit > 0 ? Math.round((totalTerbayar / totalTerbit) * 100) : 0
   const activeDebtors = [...(customDebtors[periode] || []), ...periodData.debtors]
+
+  // Detail seluruh penghuni yang pembayarannya sudah masuk untuk jenis tagihan yang dipilih
+  const paidResidentDetails = (() => {
+    if (jenisFilter === 'Semua') return []
+
+    const verifiedMap = new Map<string, { unit: string; owner: string; bank: string; time: string }>()
+    verifiedTxs
+      .filter((tx) => tx.status === 'terverifikasi')
+      .forEach((tx) => {
+        verifiedMap.set(tx.unit, {
+          unit: tx.unit,
+          owner: tx.owner,
+          bank: tx.bank,
+          time: tx.time,
+        })
+      })
+
+    unitsList
+      .filter((u) => u.status === 'lunas')
+      .forEach((u) => {
+        if (!verifiedMap.has(u.unit)) {
+          verifiedMap.set(u.unit, {
+            unit: u.unit,
+            owner: u.owner,
+            bank: 'VA Bank',
+            time: `${periode}`,
+          })
+        }
+      })
+
+    return Array.from(verifiedMap.values()).map((entry) => {
+      const unitInfo = unitsList.find((u) => u.unit === entry.unit)
+      const area = unitInfo?.area || 54
+      const airUsage = unitInfo ? Math.max(10, unitInfo.airMeterAkhir - unitInfo.airMeterAwal) : 16
+      const listrikUsage = unitInfo ? Math.max(250, unitInfo.listrikMeterAkhir - unitInfo.listrikMeterAwal) : 380
+
+      let amount = 0
+      let detail = ''
+      if (jenisFilter === 'IPL') {
+        amount = area * 25000
+        detail = `Luas ${area} m² • Tarif Rp25.000/m²`
+      } else if (jenisFilter === 'Air') {
+        amount = airUsage * 27083
+        detail = `Pemakaian ${airUsage} m³`
+      } else {
+        amount = listrikUsage * 2451
+        detail = `Pemakaian ${listrikUsage} kWh`
+      }
+
+      return {
+        ...entry,
+        jenis: jenisFilter,
+        detail,
+        amount,
+      }
+    })
+  })()
 
   const handleAddCustomReminder = (e: React.FormEvent) => {
     e.preventDefault()
@@ -682,6 +754,60 @@ export default function LaporanAdminPage() {
           </table>
         </div>
       </div>
+
+      {/* Detail Penghuni yang Sudah Membayar (muncul saat Jenis spesifik dipilih) */}
+      {jenisFilter !== 'Semua' && (
+        <div className="bg-white p-6 rounded-3xl border border-cream-300 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-gray-900">
+                Detail Pembayaran Masuk Penghuni — {jenisFilter} ({periode})
+              </h3>
+              <p className="text-[11px] text-gray-500 mt-0.5">
+                Menampilkan {paidResidentDetails.length} unit penghuni yang pembayarannya sudah masuk &amp; terverifikasi untuk kategori {jenisFilter}.
+              </p>
+            </div>
+            <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 self-start sm:self-auto">
+              {paidResidentDetails.length} Pembayaran Masuk
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead>
+                <tr className="border-b border-cream-200 text-gray-400 font-semibold">
+                  <th className="pb-3 px-3">Unit</th>
+                  <th className="pb-3 px-3">Penghuni</th>
+                  <th className="pb-3 px-3">Rincian {jenisFilter}</th>
+                  <th className="pb-3 px-3">Metode / Waktu</th>
+                  <th className="pb-3 px-3">Nominal Masuk</th>
+                  <th className="pb-3 px-3 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-cream-100">
+                {paidResidentDetails.map((item) => (
+                  <tr key={item.unit} className="hover:bg-cream-50/50">
+                    <td className="py-3 px-3 font-bold text-gray-900">{item.unit}</td>
+                    <td className="py-3 px-3 font-medium text-gray-800">{item.owner}</td>
+                    <td className="py-3 px-3 text-gray-600">{item.detail}</td>
+                    <td className="py-3 px-3 text-gray-500">
+                      <span className="font-semibold text-gray-700">{item.bank}</span> • {item.time}
+                    </td>
+                    <td className="py-3 px-3 font-bold text-emerald-700">
+                      {formatRupiah(item.amount)}
+                    </td>
+                    <td className="py-3 px-3 text-right">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
+                        Lunas ✓
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Table: Unit dengan tunggakan terbesar */}
       <div className="bg-white p-6 rounded-3xl border border-cream-300 shadow-sm space-y-4">

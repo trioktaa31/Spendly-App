@@ -20,6 +20,7 @@ import {
   UserCheck,
   MessageSquareWarning,
 } from 'lucide-react'
+import { dummyVerificationList } from '@/lib/dummy-admin-data'
 
 const adminNavItems = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard },
@@ -35,15 +36,32 @@ const adminNavItems = [
 export default function AdminSidebar() {
   const pathname = usePathname()
   const router = useRouter()
+  const defaultPendingOrFailed = dummyVerificationList.filter(
+    (v) => v.status === 'menunggu' || v.status === 'gagal'
+  ).length
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [paymentCount, setPaymentCount] = useState(14)
+  const [paymentCount, setPaymentCount] = useState(defaultPendingOrFailed)
   const [complaintCount, setComplaintCount] = useState(2)
 
   useEffect(() => {
     const syncBadges = () => {
-      const pCount = localStorage.getItem('spendly_payment_count')
+      const savedList = localStorage.getItem('spendly_verification_list')
+      if (savedList) {
+        try {
+          const parsed = JSON.parse(savedList)
+          const count = parsed.filter(
+            (v: any) => v.status === 'menunggu' || v.status === 'gagal'
+          ).length
+          setPaymentCount(count)
+        } catch {
+          setPaymentCount(defaultPendingOrFailed)
+        }
+      } else {
+        const pCount = localStorage.getItem('spendly_payment_count')
+        if (pCount !== null) setPaymentCount(Number(pCount) || 0)
+      }
+
       const cCount = localStorage.getItem('spendly_complaint_count')
-      if (pCount !== null) setPaymentCount(Number(pCount) || 0)
       if (cCount !== null) setComplaintCount(Number(cCount) || 0)
     }
     syncBadges()

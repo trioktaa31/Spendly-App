@@ -39,20 +39,24 @@ export default function AdminDashboardPage() {
   const [showAlertBanner, setShowAlertBanner] = useState(true)
 
   // Jumlah tindakan yang menunggu respon (sinkron otomatis dari data/localStorage)
-  const [paymentCount, setPaymentCount] = useState<number>(14)
+  const [paymentCount, setPaymentCount] = useState<number>(
+    dummyVerificationList.filter((p) => p.status === 'menunggu' || p.status === 'gagal').length
+  )
   const [unpaidCount, setUnpaidCount] = useState<number>(42)
   const [draftCount, setDraftCount] = useState<number>(2)
   const [complaintCount, setComplaintCount] = useState<number>(2)
 
   // Sinkronisasi otomatis dari localStorage saat halaman dimuat atau saat kembali ke tab ini
   const syncCountsFromStorage = () => {
-    // 1. Verifikasi pembayaran
+    // 1. Verifikasi pembayaran (hanya yang menunggu atau gagal)
     const savedPayments = localStorage.getItem('spendly_verification_list')
     if (savedPayments) {
       try {
         const parsed = JSON.parse(savedPayments)
-        const pending = parsed.filter((p: any) => p.status === 'menunggu').length
-        setPaymentCount(pending)
+        const pendingOrFailed = parsed.filter(
+          (p: any) => p.status === 'menunggu' || p.status === 'gagal'
+        ).length
+        setPaymentCount(pendingOrFailed)
       } catch (e) {}
     } else {
       const savedCount = localStorage.getItem('spendly_payment_count')

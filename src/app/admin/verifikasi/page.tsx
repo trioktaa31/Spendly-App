@@ -24,9 +24,19 @@ export default function VerifikasiPembayaranPage() {
       const saved = localStorage.getItem('spendly_verification_list')
       if (saved) {
         try {
-          setList(JSON.parse(saved))
+          const parsed = JSON.parse(saved)
+          setList(parsed)
+          const pendingOrFailed = parsed.filter(
+            (i: any) => i.status === 'menunggu' || i.status === 'gagal'
+          ).length
+          localStorage.setItem('spendly_payment_count', String(pendingOrFailed))
+          return
         } catch (e) {}
       }
+      const initialPendingOrFailed = dummyVerificationList.filter(
+        (i) => i.status === 'menunggu' || i.status === 'gagal'
+      ).length
+      localStorage.setItem('spendly_payment_count', String(initialPendingOrFailed))
     }
     syncList()
     window.addEventListener('storage', syncList)
@@ -40,7 +50,7 @@ export default function VerifikasiPembayaranPage() {
   const handleVerify = (id: string, unit: string) => {
     setList((prev) => {
       const updated = prev.map((item) => (item.id === id ? { ...item, status: 'terverifikasi' as const } : item))
-      const remaining = updated.filter(i => i.status === 'menunggu').length
+      const remaining = updated.filter((i) => i.status === 'menunggu' || i.status === 'gagal').length
       localStorage.setItem('spendly_verification_list', JSON.stringify(updated))
       localStorage.setItem('spendly_payment_count', String(remaining))
       window.dispatchEvent(new Event('storage'))
@@ -52,9 +62,12 @@ export default function VerifikasiPembayaranPage() {
 
   const handleVerifyAll = () => {
     setList((prev) => {
-      const updated = prev.map((item) => ({ ...item, status: 'terverifikasi' as const }))
+      const updated = prev.map((item) =>
+        item.status === 'menunggu' ? { ...item, status: 'terverifikasi' as const } : item
+      )
+      const remaining = updated.filter((i) => i.status === 'gagal').length
       localStorage.setItem('spendly_verification_list', JSON.stringify(updated))
-      localStorage.setItem('spendly_payment_count', '0')
+      localStorage.setItem('spendly_payment_count', String(remaining))
       window.dispatchEvent(new Event('storage'))
       return updated
     })
@@ -203,7 +216,7 @@ export default function VerifikasiPembayaranPage() {
 
         {/* Footer */}
         <div className="p-4 border-t border-cream-200 text-xs text-gray-400">
-          Menampilkan {filteredList.length} dari 14 transaksi
+          Menampilkan {filteredList.length} dari {list.length} transaksi
         </div>
       </div>
     </div>

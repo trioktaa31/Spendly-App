@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import {
   BarChart3,
@@ -11,6 +11,9 @@ import {
   AlertCircle,
   CheckCircle2,
   Send,
+  X,
+  MessageSquare,
+  Clock,
 } from 'lucide-react'
 import { dummyDebtors, dummyUnits } from '@/lib/dummy-admin-data'
 import { formatRupiah } from '@/lib/utils'
@@ -21,10 +24,80 @@ export default function LaporanAdminPage() {
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [isExportingExcel, setIsExportingExcel] = useState(false)
   const [isExportingPdf, setIsExportingPdf] = useState(false)
+  const [sentReminders, setSentReminders] = useState<Record<string, string>>({})
+  const [reminderTarget, setReminderTarget] = useState<{
+    unit: string
+    owner: string
+    duration: string
+    amount: number
+  } | null>(null)
+  const [reminderMessage, setReminderMessage] = useState('')
 
-  const handleReminder = (owner: string, unit: string) => {
-    setToastMessage(`Pengingat surat tagihan berhasil dikirimkan ke Unit ${unit} (${owner}).`)
-    setTimeout(() => setToastMessage(null), 3000)
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('spendly_sent_reminders')
+      if (saved) setSentReminders(JSON.parse(saved))
+    } catch {}
+  }, [])
+
+  const openReminderModal = (d: { unit: string; owner: string; duration: string; amount: number }) => {
+    setReminderTarget(d)
+    setReminderMessage(
+      `Yth. Bapak/Ibu ${d.owner} (Unit ${d.unit}),\n\nKami informasikan terdapat tunggakan iuran apartemen Veloura Residence selama ${d.duration} sebesar ${formatRupiah(d.amount)}. Mohon segera melakukan pelunasan melalui Portal Penghuni Spendly (VA Bank) untuk menghindari denda keterlambatan.\n\nTerima kasih,\nPengelola Veloura Residence`
+    )
+  }
+
+  const recordReminderSent = (unit: string, owner: string, customMsg?: string) => {
+    const timeStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+    const nextSent = { ...sentReminders, [unit]: timeStr }
+    setSentReminders(nextSent)
+    localStorage.setItem('spendly_sent_reminders', JSON.stringify(nextSent))
+
+    // Simpan juga ke log pengingat portal penghuni
+    try {
+      const existingRaw = localStorage.getItem('spendly_resident_reminders')
+      const existing = existingRaw ? JSON.parse(existingRaw) : []
+      const newEntry = {
+        id: `rem-${Date.now()}`,
+        unit,
+        owner,
+        message: customMsg || `Pengingat tunggakan untuk Unit ${unit}`,
+        sentAt: new Date().toISOString(),
+      }
+      localStorage.setItem('spendly_resident_reminders', JSON.stringify([newEntry, ...existing]))
+      window.dispatchEvent(new Event('storage'))
+    } catch {}
+  }
+
+  const handleConfirmSendReminder = (viaWhatsApp = false) => {
+    if (!reminderTarget) return
+    recordReminderSent(reminderTarget.unit, reminderTarget.owner, reminderMessage)
+
+    if (viaWhatsApp) {
+      const waUrl = `https://wa.me/?text=${encodeURIComponent(reminderMessage)}`
+      window.open(waUrl, '_blank', 'noopener,noreferrer')
+    }
+
+    setToastMessage(
+      `Pengingat tagihan berhasil dikirimkan ke Unit ${reminderTarget.unit} (${reminderTarget.owner})${
+        viaWhatsApp ? ' melalui WhatsApp & Portal' : ' melalui Notifikasi Portal'
+      }.`
+    )
+    setReminderTarget(null)
+    setTimeout(() => setToastMessage(null), 3500)
+  }
+
+  const handleSendAllReminders = () => {
+    const timeStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+    const nextSent = { ...sentReminders }
+    dummyDebtors.forEach((d) => {
+      nextSent[d.unit] = timeStr
+    })
+    setSentReminders(nextSent)
+    localStorage.setItem('spendly_sent_reminders', JSON.stringify(nextSent))
+    window.dispatchEvent(new Event('storage'))
+    setToastMessage(`Pengingat tunggakan serentak berhasil dikirimkan ke ${dummyDebtors.length} unit penunggak!`)
+    setTimeout(() => setToastMessage(null), 3500)
   }
 
   // FUNGSI EKSPOR EXCEL (.xlsx) RESMI
@@ -476,7 +549,16 @@ export default function LaporanAdminPage() {
 
       {/* Table: Unit dengan tunggakan terbesar */}
       <div className="bg-white p-6 rounded-3xl border border-cream-300 shadow-sm space-y-4">
-        <h3 className="text-sm font-bold text-gray-900">Unit dengan tunggakan terbesar</h3>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-gray-900">Unit dengan tunggakan terbesar</h3>
+          <button
+            onClick={handleSendAllReminders}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#8B6914] hover:bg-[#A88642] text-white rounded-xl text-[11px] font-semibold shadow-sm transition-all active:scale-95 self-start sm:self-auto"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>Kirim Pengingat Semua ({dummyDebtors.length} Unit)</span>
+          </button>
+        </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
@@ -490,30 +572,103 @@ export default function LaporanAdminPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-cream-100">
-              {dummyDebtors.map((d, idx) => (
-                <tr key={idx} className="hover:bg-cream-50/50">
-                  <td className="py-3 px-4 font-bold text-gray-900">{d.unit}</td>
-                  <td className="py-3 px-4 font-medium text-gray-700">{d.owner}</td>
-                  <td className="py-3 px-4">
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-800">
-                      {d.duration}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 font-bold text-red-600">{formatRupiah(d.amount)}</td>
-                  <td className="py-3 px-4 text-right">
-                    <button
-                      onClick={() => handleReminder(d.owner, d.unit)}
-                      className="px-3 py-1 bg-white border border-cream-300 rounded-lg text-gray-700 hover:bg-cream-100 font-semibold text-[11px] transition-colors shadow-sm"
-                    >
-                      Kirim pengingat
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {dummyDebtors.map((d, idx) => {
+                const sentAt = sentReminders[d.unit]
+                return (
+                  <tr key={idx} className="hover:bg-cream-50/50">
+                    <td className="py-3 px-4 font-bold text-gray-900">{d.unit}</td>
+                    <td className="py-3 px-4 font-medium text-gray-700">{d.owner}</td>
+                    <td className="py-3 px-4">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-800">
+                        {d.duration}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 font-bold text-red-600">{formatRupiah(d.amount)}</td>
+                    <td className="py-3 px-4 text-right">
+                      <div className="inline-flex items-center gap-2 justify-end">
+                        {sentAt && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>Terkirim {sentAt}</span>
+                          </span>
+                        )}
+                        <button
+                          onClick={() => openReminderModal(d)}
+                          className={`px-3 py-1.5 rounded-lg font-semibold text-[11px] transition-all shadow-sm inline-flex items-center gap-1.5 active:scale-95 ${
+                            sentAt
+                              ? 'bg-cream-100 border border-cream-300 text-gray-700 hover:bg-cream-200'
+                              : 'bg-white border border-cream-300 text-gray-800 hover:bg-[#8B6914] hover:text-white hover:border-[#8B6914]'
+                          }`}
+                        >
+                          <Send className="w-3 h-3" />
+                          <span>{sentAt ? 'Kirim ulang' : 'Kirim pengingat'}</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
       </div>
+
+      {/* Modal Kirim Pengingat Tunggakan */}
+      {reminderTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-3xl border border-cream-300 shadow-2xl w-full max-w-lg overflow-hidden">
+            <div className="p-5 border-b border-cream-200 flex items-center justify-between bg-cream-50/70">
+              <div>
+                <h3 className="text-sm font-bold text-gray-900">
+                  Kirim Pengingat Tunggakan — Unit {reminderTarget.unit}
+                </h3>
+                <p className="text-[11px] text-gray-500 mt-0.5">
+                  Pemilik: {reminderTarget.owner} • Tunggakan {reminderTarget.duration} ({formatRupiah(reminderTarget.amount)})
+                </p>
+              </div>
+              <button
+                onClick={() => setReminderTarget(null)}
+                className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-cream-200/60"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              <div>
+                <label className="font-semibold text-gray-700 block mb-1.5">
+                  Isi Pesan Pengingat (dapat disesuaikan)
+                </label>
+                <textarea
+                  rows={6}
+                  value={reminderMessage}
+                  onChange={(e) => setReminderMessage(e.target.value)}
+                  className="w-full p-3 bg-cream-50/50 border border-cream-300 rounded-2xl text-gray-800 focus:outline-none focus:ring-1 focus:ring-[#8B6914] leading-relaxed"
+                />
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleConfirmSendReminder(false)}
+                  className="flex-1 py-2.5 px-4 bg-[#8B6914] hover:bg-[#A88642] text-white rounded-xl font-bold flex items-center justify-center gap-2 transition-all active:scale-95"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Kirim Notifikasi Portal</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleConfirmSendReminder(true)}
+                  className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold flex items-center justify-center gap-2 transition-all active:scale-95"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>Kirim via WhatsApp</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

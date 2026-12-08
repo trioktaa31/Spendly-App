@@ -13,7 +13,8 @@ import {
   Send,
   Calendar,
 } from 'lucide-react'
-import { dummyUnits } from '@/lib/dummy-admin-data'
+import { dummyUnits, dummyVerificationList } from '@/lib/dummy-admin-data'
+import { STORAGE_KEYS, formatNowWIB } from '@/lib/sync-storage'
 import { formatRupiah } from '@/lib/utils'
 
 const PERIOD_OPTIONS = [
@@ -111,28 +112,59 @@ export default function KelolaTagihanPage() {
         lastMonthUsage: 395,
         lastMonthAmount: 965000,
       },
-      {
-        id: `bill-parkir-${Date.now()}`,
-        bill_type: 'parkir',
-        amount: 150000,
-        period_month: activePeriodObj.month,
-        period_year: activePeriodObj.year,
-        usage_amount: 1,
-        usage_unit: 'Mobil (B 1234 OKT)',
-        due_date: dueDate,
-        status: 'unpaid',
-        label: `Tagihan Parkir (${selectedPeriod})`,
-        description: `Periode ${selectedPeriod} • 1 Mobil (Slot B1-04)`,
-        lastMonthAmount: 150000,
-      },
     ]
 
     localStorage.setItem('spendly_resident_bills', JSON.stringify(newBills))
     localStorage.setItem('spendly_resident_bill_period', selectedPeriod)
     localStorage.setItem('spendly_resident_published_time', new Date().toLocaleTimeString('id-ID'))
-    localStorage.setItem('spendly_unpaid_count', '42')
 
-    // Kirim notifikasi baru ke portal penghuni
+    // 1. Masukkan ke antrean Verifikasi Pembayaran (status: menunggu)
+    try {
+      const savedVerif = localStorage.getItem('spendly_verification_list')
+      const currentVerif = savedVerif ? JSON.parse(savedVerif) : dummyVerificationList
+      const newVerifItem = {
+        id: `v-${Date.now()}`,
+        time: formatNowWIB(),
+        unit: currentUnit.unit,
+        owner: currentUnit.owner,
+        bank: 'VA Tagihan',
+        amount: totalTagihan,
+        status: 'menunggu' as const,
+      }
+      const updatedVerif = [newVerifItem, ...currentVerif]
+      localStorage.setItem('spendly_verification_list', JSON.stringify(updatedVerif))
+      const notifCount = updatedVerif.filter(
+        (v: any) => v.status === 'menunggu' || v.status === 'gagal'
+      ).length
+      localStorage.setItem('spendly_payment_count', String(notifCount))
+    } catch {}
+
+    // 2. Update nominal tagihan & status di Data Unit
+    try {
+      const savedUnits = localStorage.getItem(STORAGE_KEYS.UNITS)
+      const currentUnits = savedUnits ? JSON.parse(savedUnits) : dummyUnits
+      const updatedUnits = currentUnits.map((u: any) =>
+        u.id === currentUnit.id || u.unit === currentUnit.unit
+          ? {
+              ...u,
+              area: luasUnit,
+              airMeterAwal: airAwal,
+              airMeterAkhir: airAkhir,
+              listrikMeterAwal: listrikAwal,
+              listrikMeterAkhir: listrikAkhir,
+              billAmount: totalTagihan,
+              status: 'belum_bayar' as const,
+            }
+          : u
+      )
+      localStorage.setItem(STORAGE_KEYS.UNITS, JSON.stringify(updatedUnits))
+      const unpaidTotal = updatedUnits.filter(
+        (u: any) => u.status === 'belum_bayar' || u.status === 'menunggak'
+      ).length
+      localStorage.setItem('spendly_unpaid_count', String(unpaidTotal || 42))
+    } catch {}
+
+    // 3. Kirim notifikasi baru ke portal penghuni
     try {
       const existingRaw = localStorage.getItem('spendly_resident_notifications')
       const existing = existingRaw ? JSON.parse(existingRaw) : []
@@ -141,10 +173,10 @@ export default function KelolaTagihanPage() {
         type: 'bill',
         title: `Tagihan ${selectedPeriod} Diterbitkan`,
         message: `Tagihan Unit ${currentUnit.unit} (${currentUnit.owner}) periode ${selectedPeriod} sebesar ${formatRupiah(
-          totalTagihan + 150000
+          totalTagihan
         )} telah diterbitkan oleh pengelola.`,
         period: selectedPeriod,
-        amount: totalTagihan + 150000,
+        amount: totalTagihan,
         unit: currentUnit.unit,
         time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB',
         read: false,
@@ -155,7 +187,7 @@ export default function KelolaTagihanPage() {
     window.dispatchEvent(new Event('storage'))
 
     setNotification(
-      `Tagihan periode ${selectedPeriod} sebesar ${formatRupiah(totalTagihan + 150000)} untuk Unit ${currentUnit.unit} (${currentUnit.owner}) berhasil diterbitkan dan notifikasi dikirim ke portal penghuni!`
+      `Tagihan periode ${selectedPeriod} sebesar ${formatRupiah(totalTagihan)} untuk Unit ${currentUnit.unit} (${currentUnit.owner}) berhasil diterbitkan ke Portal Penghuni, masuk ke Data Unit, & tercatat di Verifikasi (Menunggu)!`
     )
     setTimeout(() => setNotification(null), 4500)
   }

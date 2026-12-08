@@ -10,6 +10,7 @@ import {
   CreditCard,
   Building,
   Filter,
+  Send,
 } from 'lucide-react'
 import { dummyVerificationList } from '@/lib/dummy-admin-data'
 import { formatRupiah } from '@/lib/utils'
@@ -18,6 +19,14 @@ export default function VerifikasiPembayaranPage() {
   const [list, setList] = useState(dummyVerificationList)
   const [activeTab, setActiveTab] = useState<'semua' | 'menunggu' | 'terverifikasi' | 'gagal'>('semua')
   const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const [sentFailedReminders, setSentFailedReminders] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    try {
+      const savedRem = localStorage.getItem('spendly_failed_payment_reminders')
+      if (savedRem) setSentFailedReminders(JSON.parse(savedRem))
+    } catch {}
+  }, [])
 
   useEffect(() => {
     const syncList = () => {
@@ -75,12 +84,40 @@ export default function VerifikasiPembayaranPage() {
     setTimeout(() => setToastMessage(null), 3000)
   }
 
+  const handleSendFailedReminder = (row: (typeof dummyVerificationList)[number]) => {
+    const timeStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+    const nextSent = { ...sentFailedReminders, [row.id]: timeStr }
+    setSentFailedReminders(nextSent)
+    localStorage.setItem('spendly_failed_payment_reminders', JSON.stringify(nextSent))
+
+    try {
+      const existingRaw = localStorage.getItem('spendly_resident_notifications')
+      const existing = existingRaw ? JSON.parse(existingRaw) : []
+      const newNotif = {
+        id: `notif-failed-${Date.now()}`,
+        type: 'bill',
+        title: `Pembayaran Gagal — Unit ${row.unit}`,
+        message: `Pembayaran ${row.bank} VA sebesar ${formatRupiah(row.amount)} (${row.owner}) gagal diproses. Mohon lakukan pembayaran ulang melalui menu Tagihan.`,
+        amount: row.amount,
+        unit: row.unit,
+        time: `${timeStr} WIB`,
+        read: false,
+      }
+      localStorage.setItem('spendly_resident_notifications', JSON.stringify([newNotif, ...existing]))
+      window.dispatchEvent(new Event('storage'))
+    } catch {}
+
+    setToastMessage(`Pengingat pembayaran gagal berhasil dikirimkan ke ${row.owner} (Unit ${row.unit})!`)
+    setTimeout(() => setToastMessage(null), 3500)
+  }
+
   const filteredList = list.filter((item) => {
     if (activeTab === 'semua') return true
     return item.status === activeTab
   })
 
   const countMenunggu = list.filter((item) => item.status === 'menunggu').length
+  const countGagal = list.filter((item) => item.status === 'gagal').length
 
   return (
     <div className="space-y-6 max-w-7xl pb-16">
@@ -123,7 +160,7 @@ export default function VerifikasiPembayaranPage() {
             { id: 'semua', label: 'Semua' },
             { id: 'menunggu', label: `Menunggu (${countMenunggu})` },
             { id: 'terverifikasi', label: 'Terverifikasi' },
-            { id: 'gagal', label: 'Gagal' },
+            { id: 'gagal', label: `Gagal (${countGagal})` },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -199,13 +236,24 @@ export default function VerifikasiPembayaranPage() {
                       >
                         Verifikasi
                       </button>
+                    ) : row.status === 'gagal' ? (
+                      <div className="inline-flex items-center gap-2 justify-end">
+                        {sentFailedReminders[row.id] && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>Terkirim {sentFailedReminders[row.id]}</span>
+                          </span>
+                        )}
+                        <button
+                          onClick={() => handleSendFailedReminder(row)}
+                          className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold text-[11px] transition-colors shadow-sm inline-flex items-center gap-1.5 active:scale-95"
+                        >
+                          <Send className="w-3 h-3" />
+                          <span>{sentFailedReminders[row.id] ? 'Kirim Ulang' : 'Kirim Pengingat'}</span>
+                        </button>
+                      </div>
                     ) : (
-                      <button
-                        onClick={() => alert(`Detail transaksi ${row.unit}: Lunas via ${row.bank} Virtual Account.`)}
-                        className="px-3 py-1 bg-white border border-cream-300 rounded-lg text-gray-600 hover:bg-cream-100 font-semibold text-[11px] transition-colors"
-                      >
-                        Detail
-                      </button>
+                      <span className="text-[11px] font-semibold text-emerald-700">Lunas ✓</span>
                     )}
                   </td>
                 </tr>

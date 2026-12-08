@@ -14,9 +14,95 @@ import {
   X,
   MessageSquare,
   Clock,
+  Plus,
 } from 'lucide-react'
 import { dummyDebtors, dummyUnits } from '@/lib/dummy-admin-data'
 import { formatRupiah } from '@/lib/utils'
+
+interface ReportRow {
+  jenis: 'IPL' | 'Air' | 'Listrik'
+  fullLabel: string
+  terbit: number
+  terbayar: number
+  tunggakan: number
+  pct: number
+}
+
+interface DebtorItem {
+  unit: string
+  owner: string
+  duration: string
+  amount: number
+}
+
+const PERIOD_REPORT_DATA: Record<
+  string,
+  { paidUnits: number; unpaidUnits: number; rows: ReportRow[]; debtors: DebtorItem[] }
+> = {
+  'Desember 2026': {
+    paidUnits: 118,
+    unpaidUnits: 32,
+    rows: [
+      { jenis: 'IPL', fullLabel: 'Iuran Pemeliharaan Lingkungan (IPL)', terbit: 171000000, terbayar: 136800000, tunggakan: 34200000, pct: 80 },
+      { jenis: 'Air', fullLabel: 'Pemakaian Air Bersih', terbit: 102400000, terbayar: 81920000, tunggakan: 20480000, pct: 80 },
+      { jenis: 'Listrik', fullLabel: 'Pemakaian Listrik', terbit: 151600000, terbayar: 118248000, tunggakan: 33352000, pct: 78 },
+    ],
+    debtors: [
+      { unit: 'C-08/02', owner: 'Dimas Pratama', duration: '4 bulan', amount: 11600000 },
+      { unit: 'D-02/06', owner: 'Agus Santoso', duration: '3 bulan', amount: 5850000 },
+      { unit: 'A-12/05', owner: 'Okta', duration: '1 bulan', amount: 2847306 },
+    ],
+  },
+  'November 2026': {
+    paidUnits: 108,
+    unpaidUnits: 42,
+    rows: [
+      { jenis: 'IPL', fullLabel: 'Iuran Pemeliharaan Lingkungan (IPL)', terbit: 168400000, terbayar: 121200000, tunggakan: 47200000, pct: 72 },
+      { jenis: 'Air', fullLabel: 'Pemakaian Air Bersih', terbit: 98150000, terbayar: 70300000, tunggakan: 27850000, pct: 72 },
+      { jenis: 'Listrik', fullLabel: 'Pemakaian Listrik', terbit: 145800000, terbayar: 107200000, tunggakan: 38600000, pct: 74 },
+    ],
+    debtors: dummyDebtors,
+  },
+  'Oktober 2026': {
+    paidUnits: 138,
+    unpaidUnits: 12,
+    rows: [
+      { jenis: 'IPL', fullLabel: 'Iuran Pemeliharaan Lingkungan (IPL)', terbit: 168400000, terbayar: 154928000, tunggakan: 13472000, pct: 92 },
+      { jenis: 'Air', fullLabel: 'Pemakaian Air Bersih', terbit: 94300000, terbayar: 86756000, tunggakan: 7544000, pct: 92 },
+      { jenis: 'Listrik', fullLabel: 'Pemakaian Listrik', terbit: 139500000, terbayar: 126945000, tunggakan: 12555000, pct: 91 },
+    ],
+    debtors: [
+      { unit: 'C-08/02', owner: 'Dimas Pratama', duration: '2 bulan', amount: 5800000 },
+      { unit: 'D-02/06', owner: 'Agus Santoso', duration: '1 bulan', amount: 1950000 },
+    ],
+  },
+  'September 2026': {
+    paidUnits: 146,
+    unpaidUnits: 4,
+    rows: [
+      { jenis: 'IPL', fullLabel: 'Iuran Pemeliharaan Lingkungan (IPL)', terbit: 168400000, terbayar: 163348000, tunggakan: 5052000, pct: 97 },
+      { jenis: 'Air', fullLabel: 'Pemakaian Air Bersih', terbit: 91800000, terbayar: 89046000, tunggakan: 2754000, pct: 97 },
+      { jenis: 'Listrik', fullLabel: 'Pemakaian Listrik', terbit: 136200000, terbayar: 133476000, tunggakan: 2724000, pct: 98 },
+    ],
+    debtors: [
+      { unit: 'C-08/02', owner: 'Dimas Pratama', duration: '1 bulan', amount: 2900000 },
+    ],
+  },
+  'Januari 2027': {
+    paidUnits: 92,
+    unpaidUnits: 58,
+    rows: [
+      { jenis: 'IPL', fullLabel: 'Iuran Pemeliharaan Lingkungan (IPL)', terbit: 171000000, terbayar: 104310000, tunggakan: 66690000, pct: 61 },
+      { jenis: 'Air', fullLabel: 'Pemakaian Air Bersih', terbit: 99500000, terbayar: 60695000, tunggakan: 38805000, pct: 61 },
+      { jenis: 'Listrik', fullLabel: 'Pemakaian Listrik', terbit: 148000000, terbayar: 91760000, tunggakan: 56240000, pct: 62 },
+    ],
+    debtors: [
+      { unit: 'C-08/02', owner: 'Dimas Pratama', duration: '5 bulan', amount: 14500000 },
+      { unit: 'D-02/06', owner: 'Agus Santoso', duration: '4 bulan', amount: 7800000 },
+      { unit: 'B-14/01', owner: 'Lestari Putri', duration: '3 bulan', amount: 5775000 },
+    ],
+  },
+}
 
 export default function LaporanAdminPage() {
   const [periode, setPeriode] = useState('November 2026')
@@ -32,13 +118,55 @@ export default function LaporanAdminPage() {
     amount: number
   } | null>(null)
   const [reminderMessage, setReminderMessage] = useState('')
+  const [customDebtors, setCustomDebtors] = useState<Record<string, DebtorItem[]>>({})
+  const [isAddReminderOpen, setIsAddReminderOpen] = useState(false)
+  const [newRemUnitId, setNewRemUnitId] = useState(dummyUnits[0].id)
+  const [newRemDuration, setNewRemDuration] = useState('1 bulan')
+  const [newRemAmount, setNewRemAmount] = useState<number>(2850000)
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem('spendly_sent_reminders')
       if (saved) setSentReminders(JSON.parse(saved))
+      const savedCustom = localStorage.getItem('spendly_custom_debtors')
+      if (savedCustom) setCustomDebtors(JSON.parse(savedCustom))
     } catch {}
   }, [])
+
+  const periodData = PERIOD_REPORT_DATA[periode] || PERIOD_REPORT_DATA['November 2026']
+  const visibleRows =
+    jenisFilter === 'Semua'
+      ? periodData.rows
+      : periodData.rows.filter((r) => r.jenis === jenisFilter)
+  const totalTerbit = visibleRows.reduce((s, r) => s + r.terbit, 0)
+  const totalTerbayar = visibleRows.reduce((s, r) => s + r.terbayar, 0)
+  const totalTunggakan = visibleRows.reduce((s, r) => s + r.tunggakan, 0)
+  const totalPct = totalTerbit > 0 ? Math.round((totalTerbayar / totalTerbit) * 100) : 0
+  const activeDebtors = [...(customDebtors[periode] || []), ...periodData.debtors]
+
+  const handleAddCustomReminder = (e: React.FormEvent) => {
+    e.preventDefault()
+    const unitObj = dummyUnits.find((u) => u.id === newRemUnitId) || dummyUnits[0]
+    const newItem: DebtorItem = {
+      unit: unitObj.unit,
+      owner: unitObj.owner,
+      duration: newRemDuration.trim() || '1 bulan',
+      amount: Number(newRemAmount) || 0,
+    }
+    const updatedForPeriod = [newItem, ...(customDebtors[periode] || [])]
+    const nextCustom = { ...customDebtors, [periode]: updatedForPeriod }
+    setCustomDebtors(nextCustom)
+    localStorage.setItem('spendly_custom_debtors', JSON.stringify(nextCustom))
+
+    recordReminderSent(
+      newItem.unit,
+      newItem.owner,
+      `Pengingat tagihan periode ${periode} untuk Unit ${newItem.unit} (${newItem.duration}) sebesar ${formatRupiah(newItem.amount)}.`
+    )
+    setIsAddReminderOpen(false)
+    setToastMessage(`Pengingat baru untuk Unit ${newItem.unit} (${newItem.owner}) berhasil ditambahkan & dikirim!`)
+    setTimeout(() => setToastMessage(null), 3500)
+  }
 
   const openReminderModal = (d: { unit: string; owner: string; duration: string; amount: number }) => {
     setReminderTarget(d)
@@ -90,13 +218,13 @@ export default function LaporanAdminPage() {
   const handleSendAllReminders = () => {
     const timeStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
     const nextSent = { ...sentReminders }
-    dummyDebtors.forEach((d) => {
+    activeDebtors.forEach((d) => {
       nextSent[d.unit] = timeStr
     })
     setSentReminders(nextSent)
     localStorage.setItem('spendly_sent_reminders', JSON.stringify(nextSent))
     window.dispatchEvent(new Event('storage'))
-    setToastMessage(`Pengingat tunggakan serentak berhasil dikirimkan ke ${dummyDebtors.length} unit penunggak!`)
+    setToastMessage(`Pengingat tunggakan serentak periode ${periode} berhasil dikirimkan ke ${activeDebtors.length} unit penunggak!`)
     setTimeout(() => setToastMessage(null), 3500)
   }
 
@@ -109,21 +237,19 @@ export default function LaporanAdminPage() {
       // Sheet 1: Ringkasan Tagihan & Pemasukan
       const summaryData = [
         ['LAPORAN KEUANGAN & REKAP TAGIHAN APARTEMEN VELOURA RESIDENCE'],
-        [`Periode: ${periode}`, `Tanggal Ekspor: ${new Date().toLocaleDateString('id-ID')}`],
+        [`Periode: ${periode} (${jenisFilter === 'Semua' ? 'Semua Jenis' : jenisFilter})`, `Tanggal Ekspor: ${new Date().toLocaleDateString('id-ID')}`],
         ['Pengelola: PT Griya Mandiri - Spendly Property Management System'],
         [],
         ['1. RINGKASAN EKSEKUTIF'],
         ['Indikator', 'Nominal (Rp)', 'Keterangan'],
-        ['Total Tagihan Diterbitkan', 412350000, 'Total 150 Unit Hunian'],
-        ['Total Pemasukan Masuk (Lunas)', 298700000, '108 Unit Telah Melunasi (72%)'],
-        ['Total Tunggakan Berjalan', 113650000, '42 Unit Belum Melunasi'],
+        ['Total Tagihan Diterbitkan', totalTerbit, 'Total 150 Unit Hunian'],
+        ['Total Pemasukan Masuk (Lunas)', totalTerbayar, `${periodData.paidUnits} Unit Telah Melunasi (${totalPct}%)`],
+        ['Total Tunggakan Berjalan', totalTunggakan, `${periodData.unpaidUnits} Unit Belum Melunasi`],
         [],
         ['2. REKAP PER JENIS TAGIHAN'],
         ['Jenis Tagihan', 'Tagihan Terbit (Rp)', 'Terbayar (Rp)', 'Tunggakan (Rp)', 'Rasio Pembayaran'],
-        ['Iuran Pemeliharaan Lingkungan (IPL)', 168400000, 121200000, 47200000, '72%'],
-        ['Pemakaian Air Bersih', 98150000, 70300000, 27850000, '72%'],
-        ['Pemakaian Listrik', 145800000, 107200000, 38600000, '74%'],
-        ['TOTAL KESELURUHAN', 412350000, 298700000, 113650000, '72%'],
+        ...visibleRows.map((r) => [r.fullLabel, r.terbit, r.terbayar, r.tunggakan, `${r.pct}%`]),
+        ['TOTAL KESELURUHAN', totalTerbit, totalTerbayar, totalTunggakan, `${totalPct}%`],
       ]
       const wsSummary = XLSX.utils.aoa_to_sheet(summaryData)
 
@@ -142,7 +268,7 @@ export default function LaporanAdminPage() {
         [`Periode Laporan: ${periode}`],
         [],
         ['No', 'Unit', 'Nama Pemilik', 'Lama Menunggak', 'Nominal Tunggakan (Rp)', 'Status Penagihan'],
-        ...dummyDebtors.map((d, idx) => [
+        ...activeDebtors.map((d, idx) => [
           idx + 1,
           d.unit,
           d.owner,
@@ -257,10 +383,10 @@ export default function LaporanAdminPage() {
       doc.setTextColor(22, 101, 52)
       doc.text('TOTAL PEMASUKAN', 18, 47)
       doc.setFontSize(11)
-      doc.text('Rp 298.700.000', 18, 54)
+      doc.text(formatRupiah(totalTerbayar), 18, 54)
       doc.setFontSize(6.5)
       doc.setFont('helvetica', 'normal')
-      doc.text('108 unit lunas (72%)', 18, 58)
+      doc.text(`${periodData.paidUnits} unit lunas (${totalPct}%)`, 18, 58)
 
       // Box 2: Tunggakan
       doc.setFillColor(254, 242, 242) // red-50
@@ -272,10 +398,10 @@ export default function LaporanAdminPage() {
       doc.setTextColor(153, 27, 27)
       doc.text('TOTAL TUNGGAKAN', 80, 47)
       doc.setFontSize(11)
-      doc.text('Rp 113.650.000', 80, 54)
+      doc.text(formatRupiah(totalTunggakan), 80, 54)
       doc.setFontSize(6.5)
       doc.setFont('helvetica', 'normal')
-      doc.text('42 unit belum bayar', 80, 58)
+      doc.text(`${periodData.unpaidUnits} unit belum bayar`, 80, 58)
 
       // Box 3: Total Terbit
       doc.setFillColor(255, 251, 235) // amber-50
@@ -287,7 +413,7 @@ export default function LaporanAdminPage() {
       doc.setTextColor(146, 64, 14)
       doc.text('TOTAL TAGIHAN TERBIT', 142, 47)
       doc.setFontSize(11)
-      doc.text('Rp 412.350.000', 142, 54)
+      doc.text(formatRupiah(totalTerbit), 142, 54)
       doc.setFontSize(6.5)
       doc.setFont('helvetica', 'normal')
       doc.text('Total 150 unit hunian', 142, 58)
@@ -302,10 +428,14 @@ export default function LaporanAdminPage() {
         startY: 72,
         head: [['Jenis Tagihan', 'Tagihan Terbit', 'Sudah Terbayar', 'Sisa Tunggakan', 'Rasio Pembayaran']],
         body: [
-          ['Iuran Pemeliharaan Lingkungan (IPL)', 'Rp 168.400.000', 'Rp 121.200.000', 'Rp 47.200.000', '72%'],
-          ['Pemakaian Utilitas Air Bersih', 'Rp 98.150.000', 'Rp 70.300.000', 'Rp 27.850.000', '72%'],
-          ['Pemakaian Utilitas Listrik', 'Rp 145.800.000', 'Rp 107.200.000', 'Rp 38.600.000', '74%'],
-          ['TOTAL KESELURUHAN', 'Rp 412.350.000', 'Rp 298.700.000', 'Rp 113.650.000', '72%'],
+          ...visibleRows.map((r) => [
+            r.fullLabel,
+            formatRupiah(r.terbit),
+            formatRupiah(r.terbayar),
+            formatRupiah(r.tunggakan),
+            `${r.pct}%`,
+          ]),
+          ['TOTAL KESELURUHAN', formatRupiah(totalTerbit), formatRupiah(totalTerbayar), formatRupiah(totalTunggakan), `${totalPct}%`],
         ],
         theme: 'striped',
         headStyles: {
@@ -334,11 +464,14 @@ export default function LaporanAdminPage() {
       autoTable(doc, {
         startY: finalY1 + 12,
         head: [['No', 'Unit', 'Nama Pemilik', 'Lama Menunggak', 'Nominal Tunggakan', 'Status Surat']],
-        body: [
-          ['1', 'C-08/02', 'Dimas Pratama', '3 bulan', 'Rp 8.700.000', 'Surat Peringatan 2 (SP-2)'],
-          ['2', 'D-02/06', 'Agus Santoso', '2 bulan', 'Rp 3.900.000', 'Surat Peringatan 1 (SP-1)'],
-          ['3', 'B-14/01', 'Lestari Putri', '2 bulan', 'Rp 3.850.000', 'Surat Peringatan 1 (SP-1)'],
-        ],
+        body: activeDebtors.map((d, idx) => [
+          String(idx + 1),
+          d.unit,
+          d.owner,
+          d.duration,
+          formatRupiah(d.amount),
+          idx === 0 ? 'Surat Peringatan 2 (SP-2)' : 'Surat Peringatan 1 (SP-1)',
+        ]),
         theme: 'striped',
         headStyles: {
           fillColor: [185, 28, 28], // red-700
@@ -427,6 +560,8 @@ export default function LaporanAdminPage() {
               onChange={(e) => setPeriode(e.target.value)}
               className="bg-cream-100 border border-cream-300 rounded-xl px-3 py-1.5 font-bold text-gray-800 focus:outline-none"
             >
+              <option value="Januari 2027">Januari 2027</option>
+              <option value="Desember 2026">Desember 2026</option>
               <option value="November 2026">November 2026</option>
               <option value="Oktober 2026">Oktober 2026</option>
               <option value="September 2026">September 2026</option>
@@ -474,33 +609,46 @@ export default function LaporanAdminPage() {
       {/* 3 Overview Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white p-5 rounded-3xl border border-cream-300 shadow-sm">
-          <span className="text-xs font-semibold text-gray-500 block mb-1">Total pemasukan</span>
-          <p className="text-2xl font-bold text-emerald-700">Rp 298.700.000</p>
-          <p className="text-xs text-gray-400 mt-2">108 dari 150 unit sudah membayar</p>
+          <span className="text-xs font-semibold text-gray-500 block mb-1">
+            Total pemasukan ({periode}{jenisFilter !== 'Semua' ? ` • ${jenisFilter}` : ''})
+          </span>
+          <p className="text-2xl font-bold text-emerald-700">{formatRupiah(totalTerbayar)}</p>
+          <p className="text-xs text-gray-400 mt-2">{periodData.paidUnits} dari 150 unit sudah membayar</p>
         </div>
 
         <div className="bg-white p-5 rounded-3xl border border-cream-300 shadow-sm">
-          <span className="text-xs font-semibold text-gray-500 block mb-1">Total tunggakan</span>
-          <p className="text-2xl font-bold text-red-600">Rp 113.650.000</p>
-          <p className="text-xs text-gray-400 mt-2">42 unit belum membayar</p>
+          <span className="text-xs font-semibold text-gray-500 block mb-1">
+            Total tunggakan ({periode}{jenisFilter !== 'Semua' ? ` • ${jenisFilter}` : ''})
+          </span>
+          <p className="text-2xl font-bold text-red-600">{formatRupiah(totalTunggakan)}</p>
+          <p className="text-xs text-gray-400 mt-2">{periodData.unpaidUnits} unit belum membayar</p>
         </div>
 
         <div className="bg-white p-5 rounded-3xl border border-cream-300 shadow-sm flex flex-col justify-between">
           <div>
             <span className="text-xs font-semibold text-gray-500 block mb-1">
-              Tingkat pembayaran
+              Tingkat pembayaran ({periode})
             </span>
-            <p className="text-2xl font-bold text-gray-900">72%</p>
+            <p className="text-2xl font-bold text-gray-900">{totalPct}%</p>
           </div>
           <div className="w-full h-2 bg-cream-100 rounded-full overflow-hidden mt-3">
-            <div className="h-full bg-emerald-500 rounded-full w-[72%]" />
+            <div className="h-full bg-emerald-500 rounded-full transition-all duration-300" style={{ width: `${totalPct}%` }} />
           </div>
         </div>
       </div>
 
       {/* Table: Rekap per jenis tagihan */}
       <div className="bg-white p-6 rounded-3xl border border-cream-300 shadow-sm space-y-4">
-        <h3 className="text-sm font-bold text-gray-900">Rekap per jenis tagihan</h3>
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-bold text-gray-900">
+            Rekap per jenis tagihan — {periode}
+          </h3>
+          {jenisFilter !== 'Semua' && (
+            <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-[#8B6914]">
+              Filter: {jenisFilter} Saja
+            </span>
+          )}
+        </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
@@ -514,33 +662,21 @@ export default function LaporanAdminPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-cream-100">
-              <tr className="hover:bg-cream-50/50">
-                <td className="py-3 font-bold text-gray-900">IPL</td>
-                <td className="py-3 text-gray-700">Rp 168.400.000</td>
-                <td className="py-3 text-emerald-700 font-medium">Rp 121.200.000</td>
-                <td className="py-3 text-red-600">Rp 47.200.000</td>
-                <td className="py-3 text-right font-bold text-gray-900">72%</td>
-              </tr>
-              <tr className="hover:bg-cream-50/50">
-                <td className="py-3 font-bold text-gray-900">Air</td>
-                <td className="py-3 text-gray-700">Rp 98.150.000</td>
-                <td className="py-3 text-emerald-700 font-medium">Rp 70.300.000</td>
-                <td className="py-3 text-red-600">Rp 27.850.000</td>
-                <td className="py-3 text-right font-bold text-gray-900">72%</td>
-              </tr>
-              <tr className="hover:bg-cream-50/50">
-                <td className="py-3 font-bold text-gray-900">Listrik</td>
-                <td className="py-3 text-gray-700">Rp 145.800.000</td>
-                <td className="py-3 text-emerald-700 font-medium">Rp 107.200.000</td>
-                <td className="py-3 text-red-600">Rp 38.600.000</td>
-                <td className="py-3 text-right font-bold text-gray-900">74%</td>
-              </tr>
+              {visibleRows.map((row) => (
+                <tr key={row.jenis} className="hover:bg-cream-50/50">
+                  <td className="py-3 font-bold text-gray-900">{row.jenis}</td>
+                  <td className="py-3 text-gray-700">{formatRupiah(row.terbit)}</td>
+                  <td className="py-3 text-emerald-700 font-medium">{formatRupiah(row.terbayar)}</td>
+                  <td className="py-3 text-red-600">{formatRupiah(row.tunggakan)}</td>
+                  <td className="py-3 text-right font-bold text-gray-900">{row.pct}%</td>
+                </tr>
+              ))}
               <tr className="bg-cream-50/80 font-bold border-t-2 border-cream-200">
                 <td className="py-3.5 text-gray-900">Total</td>
-                <td className="py-3.5 text-gray-900">Rp 412.350.000</td>
-                <td className="py-3.5 text-emerald-800">Rp 298.700.000</td>
-                <td className="py-3.5 text-red-700">Rp 113.650.000</td>
-                <td className="py-3.5 text-right text-gray-900">72%</td>
+                <td className="py-3.5 text-gray-900">{formatRupiah(totalTerbit)}</td>
+                <td className="py-3.5 text-emerald-800">{formatRupiah(totalTerbayar)}</td>
+                <td className="py-3.5 text-red-700">{formatRupiah(totalTunggakan)}</td>
+                <td className="py-3.5 text-right text-gray-900">{totalPct}%</td>
               </tr>
             </tbody>
           </table>
@@ -550,14 +686,25 @@ export default function LaporanAdminPage() {
       {/* Table: Unit dengan tunggakan terbesar */}
       <div className="bg-white p-6 rounded-3xl border border-cream-300 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-gray-900">Unit dengan tunggakan terbesar</h3>
-          <button
-            onClick={handleSendAllReminders}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#8B6914] hover:bg-[#A88642] text-white rounded-xl text-[11px] font-semibold shadow-sm transition-all active:scale-95 self-start sm:self-auto"
-          >
-            <Send className="w-3.5 h-3.5" />
-            <span>Kirim Pengingat Semua ({dummyDebtors.length} Unit)</span>
-          </button>
+          <h3 className="text-sm font-bold text-gray-900">
+            Unit dengan tunggakan terbesar ({periode})
+          </h3>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <button
+              onClick={() => setIsAddReminderOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white border border-cream-300 hover:bg-cream-100 text-gray-800 rounded-xl text-[11px] font-semibold shadow-sm transition-all active:scale-95"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#8B6914]" />
+              <span>Tambah Pengingat</span>
+            </button>
+            <button
+              onClick={handleSendAllReminders}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#8B6914] hover:bg-[#A88642] text-white rounded-xl text-[11px] font-semibold shadow-sm transition-all active:scale-95"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Kirim Pengingat Semua ({activeDebtors.length} Unit)</span>
+            </button>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -572,7 +719,7 @@ export default function LaporanAdminPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-cream-100">
-              {dummyDebtors.map((d, idx) => {
+              {activeDebtors.map((d, idx) => {
                 const sentAt = sentReminders[d.unit]
                 return (
                   <tr key={idx} className="hover:bg-cream-50/50">
@@ -666,6 +813,89 @@ export default function LaporanAdminPage() {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Tambah Pengingat Unit */}
+      {isAddReminderOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-3xl border border-cream-300 shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="p-5 border-b border-cream-200 flex items-center justify-between bg-cream-50/70">
+              <div>
+                <h3 className="text-sm font-bold text-gray-900">
+                  Tambah Pengingat Tunggakan ({periode})
+                </h3>
+                <p className="text-[11px] text-gray-500 mt-0.5">
+                  Tambahkan unit ke daftar penagihan &amp; kirim pengingat langsung ke penghuni.
+                </p>
+              </div>
+              <button
+                onClick={() => setIsAddReminderOpen(false)}
+                className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-cream-200/60"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddCustomReminder} className="p-5 space-y-4 text-xs">
+              <div>
+                <label className="font-semibold text-gray-700 block mb-1.5">Pilih Unit &amp; Pemilik</label>
+                <select
+                  value={newRemUnitId}
+                  onChange={(e) => setNewRemUnitId(e.target.value)}
+                  className="w-full p-3 bg-cream-50/60 border border-cream-300 rounded-xl font-semibold text-gray-800 focus:outline-none focus:ring-1 focus:ring-[#8B6914]"
+                >
+                  {dummyUnits.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.unit} — {u.owner}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-gray-700 block mb-1.5">Lama Tunggakan</label>
+                  <input
+                    type="text"
+                    value={newRemDuration}
+                    onChange={(e) => setNewRemDuration(e.target.value)}
+                    placeholder="Contoh: 1 bulan"
+                    required
+                    className="w-full p-3 bg-white border border-cream-300 rounded-xl text-gray-800 focus:outline-none focus:ring-1 focus:ring-[#8B6914]"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-gray-700 block mb-1.5">Nominal (Rp)</label>
+                  <input
+                    type="number"
+                    value={newRemAmount}
+                    onChange={(e) => setNewRemAmount(Number(e.target.value))}
+                    min={0}
+                    required
+                    className="w-full p-3 bg-white border border-cream-300 rounded-xl text-gray-800 focus:outline-none focus:ring-1 focus:ring-[#8B6914]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setIsAddReminderOpen(false)}
+                  className="flex-1 py-2.5 px-4 bg-white border border-cream-300 text-gray-700 rounded-xl font-semibold hover:bg-cream-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2.5 px-4 bg-[#8B6914] hover:bg-[#A88642] text-white rounded-xl font-bold flex items-center justify-center gap-2 transition-all active:scale-95"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Tambah &amp; Kirim</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

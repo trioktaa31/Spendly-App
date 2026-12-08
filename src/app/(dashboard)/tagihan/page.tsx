@@ -69,15 +69,27 @@ const bankOptions = [
 
 export default function TagihanPage() {
   const [bills, setBills] = useState<BillItem[]>(detailedBills)
+  const [billPeriod, setBillPeriod] = useState('November 2026')
   const [expandedBillId, setExpandedBillId] = useState<string | null>(null)
   
   // Sinkronisasi otomatis dari tagihan yang diterbitkan admin
   useEffect(() => {
-    const saved = localStorage.getItem('spendly_resident_bills')
-    if (saved) {
-      try {
-        setBills(JSON.parse(saved))
-      } catch (e) {}
+    const syncBills = () => {
+      const saved = localStorage.getItem('spendly_resident_bills')
+      if (saved) {
+        try {
+          setBills(JSON.parse(saved))
+        } catch (e) {}
+      }
+      const savedPeriod = localStorage.getItem('spendly_resident_bill_period')
+      if (savedPeriod) setBillPeriod(savedPeriod)
+    }
+    syncBills()
+    window.addEventListener('storage', syncBills)
+    window.addEventListener('focus', syncBills)
+    return () => {
+      window.removeEventListener('storage', syncBills)
+      window.removeEventListener('focus', syncBills)
     }
   }, [])
 
@@ -172,13 +184,13 @@ export default function TagihanPage() {
         <div className="relative z-10">
           <div className="inline-flex items-center gap-2 bg-white/10 px-3.5 py-1.5 rounded-full text-xs font-medium text-amber-200 mb-3">
             <Clock className="w-3.5 h-3.5" />
-            Jatuh Tempo: 20 November 2026
+            Jatuh Tempo: 20 {billPeriod}
           </div>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight mb-1">
             Tagihan Unit {dummyResident.unit_number}
           </h1>
           <p className="text-stone-300 text-sm">
-            Terdapat {unpaidBills.length} tagihan aktif untuk periode November 2026
+            Terdapat {unpaidBills.length} tagihan aktif untuk periode {billPeriod}
           </p>
         </div>
 

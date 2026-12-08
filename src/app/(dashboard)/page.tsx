@@ -58,6 +58,8 @@ const displayDate = (ann: any) => {
 
 export default function DashboardPage() {
   const [bills, setBills] = useState(dummyBills)
+  const [billPeriod, setBillPeriod] = useState('November 2026')
+  const [unreadNotifs, setUnreadNotifs] = useState<any[]>([])
   const [announcements, setAnnouncements] = useState<any[]>(dummyAnnouncements)
 
   const loadBills = () => {
@@ -67,6 +69,29 @@ export default function DashboardPage() {
         setBills(JSON.parse(saved))
       } catch (e) {}
     }
+    const savedPeriod = localStorage.getItem('spendly_resident_bill_period')
+    if (savedPeriod) setBillPeriod(savedPeriod)
+
+    const savedNotifs = localStorage.getItem('spendly_resident_notifications')
+    if (savedNotifs) {
+      try {
+        const parsed = JSON.parse(savedNotifs)
+        setUnreadNotifs(parsed.filter((n: any) => !n.read))
+      } catch (e) {}
+    }
+  }
+
+  const dismissBillNotif = (id: string) => {
+    try {
+      const savedNotifs = localStorage.getItem('spendly_resident_notifications')
+      if (savedNotifs) {
+        const parsed = JSON.parse(savedNotifs)
+        const updated = parsed.map((n: any) => (n.id === id ? { ...n, read: true } : n))
+        localStorage.setItem('spendly_resident_notifications', JSON.stringify(updated))
+        setUnreadNotifs(updated.filter((n: any) => !n.read))
+        window.dispatchEvent(new Event('storage'))
+      }
+    } catch {}
   }
 
   const loadAnnouncements = () => {
@@ -111,6 +136,39 @@ export default function DashboardPage() {
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-6">
+      {/* Notifikasi Tagihan Baru dari Admin */}
+      {unreadNotifs.length > 0 && (
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#8B6914] text-white flex items-center justify-center flex-shrink-0">
+              <Bell className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-gray-900">{unreadNotifs[0].title}</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500 text-white">Baru</span>
+              </div>
+              <p className="text-xs text-gray-700 mt-0.5">{unreadNotifs[0].message}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <Link
+              href="/tagihan"
+              onClick={() => dismissBillNotif(unreadNotifs[0].id)}
+              className="px-3.5 py-2 bg-[#8B6914] hover:bg-[#A88642] text-white rounded-xl text-xs font-bold transition-colors"
+            >
+              Lihat &amp; Bayar
+            </Link>
+            <button
+              onClick={() => dismissBillNotif(unreadNotifs[0].id)}
+              className="px-3 py-2 bg-white border border-amber-300 text-gray-700 hover:bg-amber-100 rounded-xl text-xs font-semibold transition-colors"
+            >
+              Tandai Dibaca
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Top Row */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         {/* Total Tagihan Card - dengan Foto Apartemen Visual */}
@@ -134,7 +192,7 @@ export default function DashboardPage() {
           <div className="relative z-10 p-6 md:p-8 max-w-md">
             <div className="flex items-center gap-2 text-cream-300 text-xs font-medium mb-1.5">
               <span className="w-2 h-2 rounded-full bg-amber-400" />
-              Total tagihan November 2026
+              Total tagihan {billPeriod}
             </div>
             <h2 className="text-3xl md:text-4xl font-extrabold mb-2 tracking-tight text-white drop-shadow-sm">
               {formatRupiah(totalTagihan)}

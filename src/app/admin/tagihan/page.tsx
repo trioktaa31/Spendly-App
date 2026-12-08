@@ -11,13 +11,25 @@ import {
   AlertCircle,
   Save,
   Send,
+  Calendar,
 } from 'lucide-react'
 import { dummyUnits } from '@/lib/dummy-admin-data'
 import { formatRupiah } from '@/lib/utils'
 
+const PERIOD_OPTIONS = [
+  { label: 'Oktober 2026', month: 10, year: 2026 },
+  { label: 'November 2026', month: 11, year: 2026 },
+  { label: 'Desember 2026', month: 12, year: 2026 },
+  { label: 'Januari 2027', month: 1, year: 2027 },
+  { label: 'Februari 2027', month: 2, year: 2027 },
+  { label: 'Maret 2027', month: 3, year: 2027 },
+]
+
 export default function KelolaTagihanPage() {
   const [selectedUnitId, setSelectedUnitId] = useState(dummyUnits[0].id)
+  const [selectedPeriod, setSelectedPeriod] = useState('November 2026')
   const currentUnit = dummyUnits.find((u) => u.id === selectedUnitId) || dummyUnits[0]
+  const activePeriodObj = PERIOD_OPTIONS.find((p) => p.label === selectedPeriod) || PERIOD_OPTIONS[1]
 
   // Form states
   const [airAwal, setAirAwal] = useState<number>(currentUnit.airMeterAwal)
@@ -51,32 +63,35 @@ export default function KelolaTagihanPage() {
   }
 
   const handlePublish = () => {
+    const padMonth = String(activePeriodObj.month).padStart(2, '0')
+    const dueDate = `${activePeriodObj.year}-${padMonth}-20`
+
     // Buat data tagihan riil yang akan langsung masuk ke portal penghuni (Okta - Unit A-12/05)
     const newBills = [
       {
         id: `bill-ipl-${Date.now()}`,
         bill_type: 'ipl',
         amount: biayaIPL,
-        period_month: 11,
-        period_year: 2026,
+        period_month: activePeriodObj.month,
+        period_year: activePeriodObj.year,
         usage_amount: null,
         usage_unit: null,
-        due_date: '2026-11-20',
+        due_date: dueDate,
         status: 'unpaid',
-        label: 'Tagihan IPL',
-        description: `Periode November 2026 (${luasUnit} m²)`,
+        label: `Tagihan IPL (${selectedPeriod})`,
+        description: `Periode ${selectedPeriod} (${luasUnit} m²)`,
       },
       {
         id: `bill-air-${Date.now()}`,
         bill_type: 'air',
         amount: biayaAir,
-        period_month: 11,
-        period_year: 2026,
+        period_month: activePeriodObj.month,
+        period_year: activePeriodObj.year,
         usage_amount: pemakaianAir,
         usage_unit: 'm³',
-        due_date: '2026-11-20',
+        due_date: dueDate,
         status: 'unpaid',
-        label: 'Tagihan Air',
+        label: `Tagihan Air (${selectedPeriod})`,
         description: `Pemakaian ${pemakaianAir} m³ (Meter: ${airAwal} - ${airAkhir})`,
         lastMonthUsage: 16,
         lastMonthAmount: 435000,
@@ -85,13 +100,13 @@ export default function KelolaTagihanPage() {
         id: `bill-listrik-${Date.now()}`,
         bill_type: 'listrik',
         amount: biayaListrik,
-        period_month: 11,
-        period_year: 2026,
+        period_month: activePeriodObj.month,
+        period_year: activePeriodObj.year,
         usage_amount: pemakaianListrik,
         usage_unit: 'kWh',
-        due_date: '2026-11-20',
+        due_date: dueDate,
         status: 'unpaid',
-        label: 'Tagihan Listrik',
+        label: `Tagihan Listrik (${selectedPeriod})`,
         description: `Pemakaian ${pemakaianListrik} kWh (Meter: ${listrikAwal} - ${listrikAkhir})`,
         lastMonthUsage: 395,
         lastMonthAmount: 965000,
@@ -100,25 +115,47 @@ export default function KelolaTagihanPage() {
         id: `bill-parkir-${Date.now()}`,
         bill_type: 'parkir',
         amount: 150000,
-        period_month: 11,
-        period_year: 2026,
+        period_month: activePeriodObj.month,
+        period_year: activePeriodObj.year,
         usage_amount: 1,
         usage_unit: 'Mobil (B 1234 OKT)',
-        due_date: '2026-11-20',
+        due_date: dueDate,
         status: 'unpaid',
-        label: 'Tagihan Parkir',
-        description: '1 Mobil Berlangganan (Slot B1-04)',
+        label: `Tagihan Parkir (${selectedPeriod})`,
+        description: `Periode ${selectedPeriod} • 1 Mobil (Slot B1-04)`,
         lastMonthAmount: 150000,
       },
     ]
 
     localStorage.setItem('spendly_resident_bills', JSON.stringify(newBills))
+    localStorage.setItem('spendly_resident_bill_period', selectedPeriod)
     localStorage.setItem('spendly_resident_published_time', new Date().toLocaleTimeString('id-ID'))
     localStorage.setItem('spendly_unpaid_count', '42')
+
+    // Kirim notifikasi baru ke portal penghuni
+    try {
+      const existingRaw = localStorage.getItem('spendly_resident_notifications')
+      const existing = existingRaw ? JSON.parse(existingRaw) : []
+      const newNotif = {
+        id: `notif-bill-${Date.now()}`,
+        type: 'bill',
+        title: `Tagihan ${selectedPeriod} Diterbitkan`,
+        message: `Tagihan Unit ${currentUnit.unit} (${currentUnit.owner}) periode ${selectedPeriod} sebesar ${formatRupiah(
+          totalTagihan + 150000
+        )} telah diterbitkan oleh pengelola.`,
+        period: selectedPeriod,
+        amount: totalTagihan + 150000,
+        unit: currentUnit.unit,
+        time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB',
+        read: false,
+      }
+      localStorage.setItem('spendly_resident_notifications', JSON.stringify([newNotif, ...existing]))
+    } catch {}
+
     window.dispatchEvent(new Event('storage'))
 
     setNotification(
-      `Tagihan sebesar ${formatRupiah(totalTagihan + 150000)} untuk Unit ${currentUnit.unit} (${currentUnit.owner}) berhasil diterbitkan dan langsung masuk ke portal penghuni!`
+      `Tagihan periode ${selectedPeriod} sebesar ${formatRupiah(totalTagihan + 150000)} untuk Unit ${currentUnit.unit} (${currentUnit.owner}) berhasil diterbitkan dan notifikasi dikirim ke portal penghuni!`
     )
     setTimeout(() => setNotification(null), 4500)
   }
@@ -147,7 +184,7 @@ export default function KelolaTagihanPage() {
       {/* Progress Bar Header */}
       <div className="bg-white p-5 rounded-2xl border border-cream-300 shadow-sm space-y-2">
         <div className="flex justify-between items-center text-xs">
-          <span className="font-bold text-gray-800">Progres input meter November 2026</span>
+          <span className="font-bold text-gray-800">Progres input meter {selectedPeriod}</span>
           <span className="font-semibold text-[#8B6914]">142 dari 150 unit (95%)</span>
         </div>
         <div className="w-full h-2.5 bg-cream-100 rounded-full overflow-hidden">
@@ -161,20 +198,39 @@ export default function KelolaTagihanPage() {
         <div className="lg:col-span-2 bg-white p-6 rounded-3xl border border-cream-300 shadow-sm space-y-5">
           <h3 className="font-bold text-sm text-gray-900">Input meter unit</h3>
 
-          {/* Unit Selector */}
-          <div>
-            <label className="text-xs font-semibold text-gray-600 block mb-1.5">Pilih Unit</label>
-            <select
-              value={selectedUnitId}
-              onChange={(e) => handleUnitChange(e.target.value)}
-              className="w-full text-xs font-semibold p-3 rounded-xl border border-cream-300 bg-cream-50/50 focus:outline-none focus:ring-1 focus:ring-[#8B6914]"
-            >
-              {dummyUnits.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.unit} - {u.owner} ({u.type})
-                </option>
-              ))}
-            </select>
+          {/* Unit & Periode Bulan Selector */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="text-xs font-semibold text-gray-600 block mb-1.5">Pilih Unit</label>
+              <select
+                value={selectedUnitId}
+                onChange={(e) => handleUnitChange(e.target.value)}
+                className="w-full text-xs font-semibold p-3 rounded-xl border border-cream-300 bg-cream-50/50 focus:outline-none focus:ring-1 focus:ring-[#8B6914]"
+              >
+                {dummyUnits.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.unit} - {u.owner} ({u.type})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-gray-600 block mb-1.5 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-[#8B6914]" /> Periode Bulan Tagihan
+              </label>
+              <select
+                value={selectedPeriod}
+                onChange={(e) => setSelectedPeriod(e.target.value)}
+                className="w-full text-xs font-semibold p-3 rounded-xl border border-cream-300 bg-cream-50/50 focus:outline-none focus:ring-1 focus:ring-[#8B6914]"
+              >
+                {PERIOD_OPTIONS.map((p) => (
+                  <option key={p.label} value={p.label}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {/* Water Meter */}

@@ -132,3 +132,51 @@ export function updateUnitStatusInStorage(
   window.dispatchEvent(new Event('storage'))
   return updated
 }
+
+// ===== Periode (bulan tagihan) =====
+
+export type PeriodItem = { month: number; year: number; label: string }
+
+const EXTRA_PERIODS_KEY = 'spendly_extra_periods'
+const SELECTED_PERIOD_KEY = 'spendly_selected_period'
+
+export const MONTH_NAMES_ID = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+]
+
+export function makePeriod(month: number, year: number): PeriodItem {
+  return { month, year, label: `${MONTH_NAMES_ID[month - 1]} ${year}` }
+}
+
+// Periode terbaru pada data bawaan (dummy)
+export const BASE_LATEST_PERIOD: PeriodItem = makePeriod(11, 2026)
+
+// Periode tambahan yang dibuat admin
+export function getExtraPeriods(): PeriodItem[] {
+  return readStorage<PeriodItem[]>(EXTRA_PERIODS_KEY, [])
+}
+
+export function getLatestPeriod(): PeriodItem {
+  const extras = getExtraPeriods()
+  return extras.length > 0 ? extras[extras.length - 1] : BASE_LATEST_PERIOD
+}
+
+export function getSelectedPeriod(): PeriodItem {
+  return readStorage<PeriodItem>(SELECTED_PERIOD_KEY, BASE_LATEST_PERIOD)
+}
+
+export function setSelectedPeriod(period: PeriodItem): void {
+  writeStorage(SELECTED_PERIOD_KEY, period)
+}
+
+// Menambah bulan setelah periode terbaru, lalu menjadikannya periode terpilih
+export function addNextPeriod(): PeriodItem {
+  const last = getLatestPeriod()
+  const month = last.month === 12 ? 1 : last.month + 1
+  const year = last.month === 12 ? last.year + 1 : last.year
+  const next = makePeriod(month, year)
+  writeStorage(EXTRA_PERIODS_KEY, [...getExtraPeriods(), next])
+  writeStorage(SELECTED_PERIOD_KEY, next)
+  return next
+}

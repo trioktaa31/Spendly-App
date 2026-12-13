@@ -14,7 +14,8 @@ import {
   Calendar,
 } from 'lucide-react'
 import { dummyUnits, dummyVerificationList } from '@/lib/dummy-admin-data'
-import { STORAGE_KEYS, formatNowWIB } from '@/lib/sync-storage'
+import { useEffect } from 'react'
+import { STORAGE_KEYS, formatNowWIB, getAllPeriods, addPeriodAfterLatest } from '@/lib/sync-storage'
 import { formatRupiah } from '@/lib/utils'
 
 const PERIOD_OPTIONS = [
@@ -30,7 +31,11 @@ export default function KelolaTagihanPage() {
   const [selectedUnitId, setSelectedUnitId] = useState(dummyUnits[0].id)
   const [selectedPeriod, setSelectedPeriod] = useState('November 2026')
   const currentUnit = dummyUnits.find((u) => u.id === selectedUnitId) || dummyUnits[0]
-  const activePeriodObj = PERIOD_OPTIONS.find((p) => p.label === selectedPeriod) || PERIOD_OPTIONS[1]
+  const [periodOptions, setPeriodOptions] = useState(PERIOD_OPTIONS)
+  useEffect(() => {
+    setPeriodOptions(getAllPeriods())
+  }, [])
+  const activePeriodObj = periodOptions.find((p) => p.label === selectedPeriod) || PERIOD_OPTIONS[1]
 
   // Form states
   const [airAwal, setAirAwal] = useState<number>(currentUnit.airMeterAwal)
@@ -61,6 +66,12 @@ export default function KelolaTagihanPage() {
       setListrikAkhir(unit.listrikMeterAkhir)
       setLuasUnit(unit.area)
     }
+  }
+
+  const handleAddPeriod = () => {
+    const next = addPeriodAfterLatest()
+    setPeriodOptions(getAllPeriods())
+    setSelectedPeriod(next.label)
   }
 
   const handlePublish = () => {
@@ -250,13 +261,20 @@ export default function KelolaTagihanPage() {
             <div>
               <label className="text-xs font-semibold text-gray-600 block mb-1.5 flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-[#8B6914]" /> Periode Bulan Tagihan
+                <button
+                  type="button"
+                  onClick={handleAddPeriod}
+                  className="ml-auto text-[11px] font-bold text-[#8B6914] hover:underline"
+                >
+                  + Tambah Bulan Baru
+                </button>
               </label>
               <select
                 value={selectedPeriod}
                 onChange={(e) => setSelectedPeriod(e.target.value)}
                 className="w-full text-xs font-semibold p-3 rounded-xl border border-cream-300 bg-cream-50/50 focus:outline-none focus:ring-1 focus:ring-[#8B6914]"
               >
-                {PERIOD_OPTIONS.map((p) => (
+                {periodOptions.map((p) => (
                   <option key={p.label} value={p.label}>
                     {p.label}
                   </option>

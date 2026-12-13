@@ -180,3 +180,33 @@ export function addNextPeriod(): PeriodItem {
   writeStorage(SELECTED_PERIOD_KEY, next)
   return next
 }
+
+// ===== Daftar periode lengkap (data bawaan + tambahan admin) =====
+
+export const BASE_PERIODS: PeriodItem[] = [
+  makePeriod(10, 2026),
+  makePeriod(11, 2026),
+  makePeriod(12, 2026),
+  makePeriod(1, 2027),
+  makePeriod(2, 2027),
+  makePeriod(3, 2027),
+]
+
+export function getAllPeriods(): PeriodItem[] {
+  const all = [...BASE_PERIODS]
+  getExtraPeriods().forEach((e) => {
+    if (!all.some((p) => p.month === e.month && p.year === e.year)) all.push(e)
+  })
+  return all.sort((a, b) => a.year * 12 + a.month - (b.year * 12 + b.month))
+}
+
+// Menambah satu bulan setelah periode paling akhir pada daftar
+export function addPeriodAfterLatest(): PeriodItem {
+  const all = getAllPeriods()
+  const last = all[all.length - 1]
+  const month = last.month === 12 ? 1 : last.month + 1
+  const year = last.month === 12 ? last.year + 1 : last.year
+  const next = makePeriod(month, year)
+  writeStorage(EXTRA_PERIODS_KEY, [...getExtraPeriods(), next])
+  return next
+}

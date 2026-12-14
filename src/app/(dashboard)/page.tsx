@@ -76,7 +76,7 @@ export default function DashboardPage() {
     if (savedNotifs) {
       try {
         const parsed = JSON.parse(savedNotifs)
-        setUnreadNotifs(parsed.filter((n: any) => !n.read))
+        setUnreadNotifs(parsed.filter(() => false)) // banner notifikasi tagihan dinonaktifkan
       } catch (e) {}
     }
   }

@@ -99,7 +99,46 @@ export default function DataUnitPage() {
   const [newResponsible, setNewResponsible] = useState<'Pihak 1 (Pemilik)' | 'Pihak 2 (Penyewa)'>('Pihak 1 (Pemilik)')
   const [newAccessCards, setNewAccessCards] = useState('2')
   const [newParkingSlot, setNewParkingSlot] = useState('')
+  const [newVehicleType, setNewVehicleType] = useState<'' | 'mobil' | 'motor'>('')
+  const [newPlate, setNewPlate] = useState('')
   const [newConciergeNotes, setNewConciergeNotes] = useState('')
+
+  const vehicleOf = (u: AdminUnitItem) => {
+    const base = dummyUnits.find((d) => d.id === u.id)
+    const plate = u.plateNumber !== undefined ? u.plateNumber : base?.plateNumber || ''
+    const type = u.vehicleType !== undefined ? u.vehicleType : base?.vehicleType
+    return { plate, type }
+  }
+
+  const [plateEditUnit, setPlateEditUnit] = useState<AdminUnitItem | null>(null)
+  const [plateEditType, setPlateEditType] = useState<'' | 'mobil' | 'motor'>('')
+  const [plateEditValue, setPlateEditValue] = useState('')
+
+  const openPlateEditor = (u: AdminUnitItem) => {
+    const v = vehicleOf(u)
+    setPlateEditUnit(u)
+    setPlateEditType(v.plate ? (v.type === 'motor' ? 'motor' : 'mobil') : '')
+    setPlateEditValue(v.plate)
+  }
+
+  const savePlate = () => {
+    if (!plateEditUnit) return
+    const plate = plateEditType ? plateEditValue.trim().toUpperCase() : ''
+    const updated = units.map((u) =>
+      u.id === plateEditUnit.id
+        ? { ...u, vehicleType: plateEditType || undefined, plateNumber: plate }
+        : u
+    )
+    setUnits(updated)
+    writeStorage(STORAGE_KEYS.UNITS, updated)
+    setToastMessage(
+      plate
+        ? 'Kendaraan Unit ' + plateEditUnit.unit + ' disimpan: ' + plate + '.'
+        : 'Data kendaraan Unit ' + plateEditUnit.unit + ' dikosongkan.'
+    )
+    setTimeout(() => setToastMessage(null), 3500)
+    setPlateEditUnit(null)
+  }
 
   const handleAddUnit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -149,6 +188,8 @@ export default function DataUnitPage() {
       billResponsibleParty: newResponsible,
       accessCardCount: Number(newAccessCards) || 1,
       parkingSlot: newParkingSlot || '-',
+      vehicleType: newVehicleType || undefined,
+      plateNumber: newVehicleType ? newPlate.trim().toUpperCase() : undefined,
       conciergeNotes: newConciergeNotes || 'Data unit terdaftar baru.',
     }
 
@@ -172,6 +213,8 @@ export default function DataUnitPage() {
     setNewParty2Nik('')
     setNewParty2Period('')
     setNewParkingSlot('')
+    setNewVehicleType('')
+    setNewPlate('')
     setNewConciergeNotes('')
   }
 
@@ -276,6 +319,61 @@ export default function DataUnitPage() {
 
   return (
     <div className="space-y-6 max-w-7xl pb-16">
+      {plateEditUnit && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div className="bg-white rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-sm text-gray-900">{'Kendaraan Unit ' + plateEditUnit.unit}</h3>
+              <button
+                onClick={() => setPlateEditUnit(null)}
+                className="p-1.5 rounded-full hover:bg-cream-100 text-gray-400"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-[11px] text-gray-500">{'Penghuni: ' + plateEditUnit.occupantName}</p>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="font-semibold text-gray-600 block mb-1">Jenis kendaraan</label>
+                <select
+                  value={plateEditType}
+                  onChange={(e) => setPlateEditType(e.target.value as '' | 'mobil' | 'motor')}
+                  className="w-full p-2.5 bg-white border border-cream-300 rounded-xl"
+                >
+                  <option value="">Tidak ada</option>
+                  <option value="mobil">Mobil</option>
+                  <option value="motor">Motor</option>
+                </select>
+              </div>
+              <div>
+                <label className="font-semibold text-gray-600 block mb-1">Plat nomor</label>
+                <input
+                  type="text"
+                  placeholder="Contoh: B 1234 ABC"
+                  value={plateEditValue}
+                  disabled={!plateEditType}
+                  onChange={(e) => setPlateEditValue(e.target.value)}
+                  className="w-full p-2.5 bg-white border border-cream-300 rounded-xl disabled:opacity-50"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setPlateEditUnit(null)}
+                className="px-4 py-2 rounded-xl border border-cream-300 text-xs font-semibold text-gray-600"
+              >
+                Batal
+              </button>
+              <button
+                onClick={savePlate}
+                className="px-4 py-2 rounded-xl bg-[#8B6914] hover:bg-[#A88642] text-white text-xs font-semibold"
+              >
+                Simpan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Title */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
         <div>
@@ -450,6 +548,7 @@ export default function DataUnitPage() {
                 <th className="py-3.5 px-4">Pemilik Sah (Pihak 1)</th>
                 <th className="py-3.5 px-4">Status &amp; Penghuni Riil</th>
                 <th className="py-3.5 px-4">Tipe &amp; Luas</th>
+                <th className="py-3.5 px-4">Kendaraan</th>
                 <th className="py-3.5 px-4">Kontak Aktif</th>
                 <th className="py-3.5 px-4">Status Tagihan</th>
                 <th className="py-3.5 px-5 text-right">Tindakan Admin</th>
@@ -458,7 +557,7 @@ export default function DataUnitPage() {
             <tbody className="divide-y divide-cream-100">
               {filteredUnits.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-gray-400">
+                  <td colSpan={8} className="py-8 text-center text-gray-400">
                     Tidak ada unit yang cocok dengan kriteria pencarian atau filter.
                   </td>
                 </tr>
@@ -508,6 +607,33 @@ export default function DataUnitPage() {
                       {/* Tipe & Luas */}
                       <td className="py-3.5 px-4 text-gray-500">
                         {u.type}
+                      </td>
+
+                      {/* Kendaraan */}
+                      <td className="py-3.5 px-4 text-gray-600">
+                        {(() => {
+                          const v = vehicleOf(u)
+                          return (
+                            <div>
+                              {v.plate ? (
+                                <>
+                                  <span className="font-semibold text-gray-800">
+                                    {v.type === 'motor' ? 'Motor' : 'Mobil'}
+                                  </span>
+                                  <span className="block text-[11px] font-mono text-gray-500">{v.plate}</span>
+                                </>
+                              ) : (
+                                <span className="text-gray-300">-</span>
+                              )}
+                              <button
+                                onClick={() => openPlateEditor(u)}
+                                className="block mt-1 text-[10px] font-semibold text-[#8B6914] hover:underline"
+                              >
+                                {v.plate ? 'Ubah' : '+ Tambah plat'}
+                              </button>
+                            </div>
+                          )
+                        })()}
                       </td>
 
                       {/* Kontak WhatsApp Aktif */}
@@ -1082,6 +1208,29 @@ export default function DataUnitPage() {
                         value={newParkingSlot}
                         onChange={(e) => setNewParkingSlot(e.target.value)}
                         className="w-full p-2.5 bg-white border border-cream-300 rounded-xl"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-gray-600 block mb-1">Kendaraan (Opsional)</label>
+                      <select
+                        value={newVehicleType}
+                        onChange={(e) => setNewVehicleType(e.target.value as '' | 'mobil' | 'motor')}
+                        className="w-full p-2.5 bg-white border border-cream-300 rounded-xl"
+                      >
+                        <option value="">Tidak ada</option>
+                        <option value="mobil">Mobil</option>
+                        <option value="motor">Motor</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="font-semibold text-gray-600 block mb-1">Plat Nomor</label>
+                      <input
+                        type="text"
+                        placeholder="Contoh: B 1234 ABC"
+                        value={newPlate}
+                        disabled={!newVehicleType}
+                        onChange={(e) => setNewPlate(e.target.value)}
+                        className="w-full p-2.5 bg-white border border-cream-300 rounded-xl disabled:opacity-50"
                       />
                     </div>
                   </div>

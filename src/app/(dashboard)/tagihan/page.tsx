@@ -99,6 +99,17 @@ export default function TagihanPage() {
   const [selectedBillToPay, setSelectedBillToPay] = useState<BillItem | 'ALL' | null>(null)
   const [copied, setCopied] = useState(false)
   const [isPaidSuccess, setIsPaidSuccess] = useState(false)
+  const [vaSecondsLeft, setVaSecondsLeft] = useState(120)
+  const [vaExpiredError, setVaExpiredError] = useState(false)
+
+  useEffect(() => {
+    if (!isModalOpen || isPaidSuccess) return
+    if (vaSecondsLeft <= 0) return
+    const timer = setInterval(() => {
+      setVaSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1))
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [isModalOpen, isPaidSuccess, vaSecondsLeft])
   const [paidAmount, setPaidAmount] = useState(0)
 
   const unpaidBills = bills.filter((b) => b.status === 'unpaid')
@@ -116,7 +127,20 @@ export default function TagihanPage() {
   const handleOpenPay = (bill: BillItem | 'ALL') => {
     setSelectedBillToPay(bill)
     setIsPaidSuccess(false)
+    setVaSecondsLeft(120)
+    setVaExpiredError(false)
     setIsModalOpen(true)
+  }
+
+  const handleRenewVA = () => {
+    setVaSecondsLeft(120)
+    setVaExpiredError(false)
+  }
+
+  const formatCountdown = (sec: number) => {
+    const m = Math.floor(sec / 60)
+    const s = sec % 60
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
   }
 
   const handleCopyVA = () => {
@@ -126,6 +150,26 @@ export default function TagihanPage() {
   }
 
   const handleSimulatePayment = () => {
+    if (vaSecondsLeft <= 0) {
+      setVaExpiredError(true)
+      try {
+        const existingRaw = localStorage.getItem('spendly_resident_notifications')
+        const existing = existingRaw ? JSON.parse(existingRaw) : []
+        const newNotif = {
+          id: `notif-va-expired-${Date.now()}`,
+          type: 'bill',
+          title: `Pembayaran Gagal — VA Kedaluwarsa`,
+          message: `Pembayaran ${selectedBank.name} sebesar ${formatRupiah(activeAmount)} gagal karena melewati batas waktu 2 menit. Silakan buat VA baru untuk membayar.`,
+          amount: activeAmount,
+          unit: dummyResident.unit_number,
+          time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB',
+          read: false,
+        }
+        localStorage.setItem('spendly_resident_notifications', JSON.stringify([newNotif, ...existing]))
+        window.dispatchEvent(new Event('storage'))
+      } catch {}
+      return
+    }
     let updated: BillItem[] = []
     if (selectedBillToPay === 'ALL') {
       updated = bills.map((b) => (b.status === 'unpaid' ? { ...b, status: 'pending' as any } : b))
@@ -487,8 +531,17 @@ export default function TagihanPage() {
                   <div className="bg-cream-100/70 p-4 rounded-2xl border border-cream-300/70">
                     <div className="flex justify-between items-center mb-1">
                       <span className="text-xs text-gray-500">Nomor Virtual Account</span>
-                      <span className="text-[10px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
-                        Otomatis Terverifikasi
+                      <span
+                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 ${
+                          vaSecondsLeft > 0
+                            ? 'text-amber-800 bg-amber-100'
+                            : 'text-red-700 bg-red-100'
+                        }`}
+                      >
+                        <Clock className="w-3 h-3" />
+                        {vaSecondsLeft > 0
+                          ? `Batas Waktu: ${formatCountdown(vaSecondsLeft)}`
+                          : 'VA Kedaluwarsa (00:00)'}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-3">
@@ -512,6 +565,24 @@ export default function TagihanPage() {
                       {formatRupiah(activeAmount)}
                     </span>
                   </div>
+
+                  {(vaSecondsLeft === 0 || vaExpiredError) && (
+                    <div className="p-3.5 bg-red-50 border border-red-200 rounded-2xl text-xs text-red-700 space-y-2">
+                      <p className="font-bold">
+                        Pembayaran Gagal: Nomor VA telah kedaluwarsa (melebihi 2 menit).
+                      </p>
+                      <p className="text-[11px] text-red-600">
+                        Notifikasi gagal pembayaran telah dikirim ke portal Anda. Silakan buat VA baru untuk melanjutkan.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleRenewVA}
+                        className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-[11px] transition-colors"
+                      >
+                        Buat VA Baru (2 Menit)
+                      </button>
+                    </div>
+                  )}
 
                   {/* Instructions */}
                   <div className="text-[11px] text-gray-500 space-y-1.5 bg-amber-50/50 p-3.5 rounded-xl border border-amber-200/40">

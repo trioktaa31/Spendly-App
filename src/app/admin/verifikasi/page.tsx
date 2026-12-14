@@ -94,12 +94,62 @@ export default function VerifikasiPembayaranPage() {
     }
   }, [])
 
+  const syncVerifiedSideEffects = (verifiedItems: any[]) => {
+    if (verifiedItems.length === 0) return
+    const verifiedUnits = new Set(verifiedItems.map((v) => v.unit))
+
+    // 1. Update status unit di Data Unit menjadi 'lunas'
+    try {
+      const savedUnits = localStorage.getItem('spendly_units')
+      if (savedUnits) {
+        const parsedUnits = JSON.parse(savedUnits)
+        const updatedUnits = parsedUnits.map((u: any) =>
+          verifiedUnits.has(u.unit) ? { ...u, status: 'lunas' } : u
+        )
+        localStorage.setItem('spendly_units', JSON.stringify(updatedUnits))
+        const unpaidTotal = updatedUnits.filter(
+          (u: any) => u.status === 'belum_bayar' || u.status === 'menunggak'
+        ).length
+        localStorage.setItem('spendly_unpaid_count', String(unpaidTotal))
+      }
+    } catch {}
+
+    // 2. Jika unit penghuni demo (A-12/05) diverifikasi, tandai tagihan lunas & masukkan ke Riwayat Penghuni
+    const oktaItems = verifiedItems.filter((v) => v.unit === 'A-12/05')
+    if (oktaItems.length > 0) {
+      try {
+        const savedBills = localStorage.getItem('spendly_resident_bills')
+        if (savedBills) {
+          const parsedBills = JSON.parse(savedBills)
+          const updatedBills = parsedBills.map((b: any) => ({ ...b, status: 'paid' }))
+          localStorage.setItem('spendly_resident_bills', JSON.stringify(updatedBills))
+        }
+      } catch {}
+
+      try {
+        const savedHistory = localStorage.getItem('spendly_payment_history')
+        const currentHistory = savedHistory ? JSON.parse(savedHistory) : []
+        const newEntries = oktaItems.map((v) => ({
+          id: `pay-${v.id}-${Date.now()}`,
+          bill_type: `Tagihan ${v.period || 'November 2026'}`,
+          amount: v.amount,
+          paid_at: new Date().toISOString().split('T')[0],
+          status: 'success',
+          method: v.bank || 'VA Bank',
+        }))
+        localStorage.setItem('spendly_payment_history', JSON.stringify([...newEntries, ...currentHistory]))
+      } catch {}
+    }
+  }
+
   const handleVerify = (id: string, unit: string) => {
     setList((prev) => {
+      const target = prev.find((item) => item.id === id)
       const updated = prev.map((item) => (item.id === id ? { ...item, status: 'terverifikasi' as const, verifiedAt: nowLabel() } : item))
       const remaining = updated.filter((i) => i.status === 'menunggu' || i.status === 'gagal').length
       localStorage.setItem('spendly_verification_list', JSON.stringify(updated))
       localStorage.setItem('spendly_payment_count', String(remaining))
+      if (target) syncVerifiedSideEffects([target])
       window.dispatchEvent(new Event('storage'))
       return updated
     })
@@ -109,6 +159,9 @@ export default function VerifikasiPembayaranPage() {
 
   const handleVerifyAll = () => {
     setList((prev) => {
+      const newlyVerified = prev.filter(
+        (item) => item.status === 'menunggu' && !(item as any).awaitingPayment && (periodFilter === 'semua' || periodOf(item) === periodFilter)
+      )
       const updated = prev.map((item) =>
         item.status === 'menunggu' && !(item as any).awaitingPayment && (periodFilter === 'semua' || periodOf(item) === periodFilter)
           ? { ...item, status: 'terverifikasi' as const, verifiedAt: nowLabel() }
@@ -117,6 +170,7 @@ export default function VerifikasiPembayaranPage() {
       const remaining = updated.filter((i) => i.status === 'menunggu' || i.status === 'gagal').length
       localStorage.setItem('spendly_verification_list', JSON.stringify(updated))
       localStorage.setItem('spendly_payment_count', String(remaining))
+      syncVerifiedSideEffects(newlyVerified)
       window.dispatchEvent(new Event('storage'))
       return updated
     })

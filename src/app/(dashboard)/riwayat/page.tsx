@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import {
   AreaChart,
@@ -62,15 +62,50 @@ const CustomUsageTooltip = ({ active, payload, label, unit }: any) => {
 export default function RiwayatPage() {
   const [selectedYear, setSelectedYear] = useState('2026')
   const [statusFilter, setStatusFilter] = useState<'all' | 'success' | 'pending'>('all')
+  const [paymentHistory, setPaymentHistory] = useState(dummyPaymentHistory)
 
-  const filteredHistory = dummyPaymentHistory.filter((item) => {
+  useEffect(() => {
+    const syncHistory = () => {
+      try {
+        const saved = localStorage.getItem('spendly_payment_history')
+        if (saved) {
+          const parsed = JSON.parse(saved)
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setPaymentHistory([...parsed, ...dummyPaymentHistory])
+            return
+          }
+        }
+      } catch {}
+      setPaymentHistory(dummyPaymentHistory)
+    }
+    syncHistory()
+    window.addEventListener('storage', syncHistory)
+    window.addEventListener('focus', syncHistory)
+    return () => {
+      window.removeEventListener('storage', syncHistory)
+      window.removeEventListener('focus', syncHistory)
+    }
+  }, [])
+
+  const filteredHistory = paymentHistory.filter((item) => {
     if (statusFilter === 'all') return true
     return item.status === statusFilter
   })
 
   // Calculate statistics
-  const totalPaidThisYear = dummyPaymentHistory.reduce((sum, item) => sum + item.amount, 0)
-  const averageMonthly = Math.round(totalPaidThisYear / dummyPaymentHistory.length)
+  const totalPaidThisYear = paymentHistory.reduce((sum, item) => sum + item.amount, 0)
+  const averageMonthly = Math.round(totalPaidThisYear / Math.max(1, paymentHistory.length))
+
+  // Grafik tren pengeluaran dinamis mengikuti pembayaran baru yang terverifikasi
+  const extraPaidTotal = paymentHistory
+    .filter((p) => !dummyPaymentHistory.some((d) => d.id === p.id))
+    .reduce((sum, p) => sum + p.amount, 0)
+
+  const liveUsageChart = dummyUsageChart.map((point, idx) =>
+    idx === dummyUsageChart.length - 1 && extraPaidTotal > 0
+      ? { ...point, total: point.total + extraPaidTotal }
+      : point
+  )
 
   return (
     <div className="space-y-8 max-w-6xl pb-16">
@@ -204,7 +239,7 @@ export default function RiwayatPage() {
 
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={dummyUsageChart} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+              <BarChart data={liveUsageChart} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#EFE8D8" vertical={false} />
                 <XAxis dataKey="month" stroke="#9E8F7A" fontSize={12} tickLine={false} />
                 <YAxis stroke="#9E8F7A" fontSize={12} tickLine={false} axisLine={false} />
@@ -237,7 +272,7 @@ export default function RiwayatPage() {
 
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={dummyUsageChart} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+              <BarChart data={liveUsageChart} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#EFE8D8" vertical={false} />
                 <XAxis dataKey="month" stroke="#9E8F7A" fontSize={12} tickLine={false} />
                 <YAxis stroke="#9E8F7A" fontSize={12} tickLine={false} axisLine={false} />

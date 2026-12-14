@@ -276,7 +276,7 @@ export default function DashboardPage() {
           .map((bill) => {
             const iconInfo =
               billIcons[bill.bill_type] ||
-              (bill.bill_type === 'parkir'
+              ((bill.bill_type as string) === 'parkir'
                 ? { icon: <Car className="w-5 h-5 text-purple-600" />, color: 'bg-purple-100' }
                 : billIcons.ipl)
             return (

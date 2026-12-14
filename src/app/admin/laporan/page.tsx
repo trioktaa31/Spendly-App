@@ -15,6 +15,7 @@ import {
   MessageSquare,
   Clock,
   Plus,
+  Trash2,
 } from 'lucide-react'
 import { dummyDebtors, dummyUnits, dummyVerificationList } from '@/lib/dummy-admin-data'
 import { formatRupiah } from '@/lib/utils'
@@ -119,6 +120,7 @@ export default function LaporanAdminPage() {
   } | null>(null)
   const [reminderMessage, setReminderMessage] = useState('')
   const [customDebtors, setCustomDebtors] = useState<Record<string, DebtorItem[]>>({})
+  const [deletedDebtors, setDeletedDebtors] = useState<Record<string, string[]>>({})
   const [isAddReminderOpen, setIsAddReminderOpen] = useState(false)
   const [newRemUnitId, setNewRemUnitId] = useState(dummyUnits[0].id)
   const [newRemDuration, setNewRemDuration] = useState('1 bulan')
@@ -133,6 +135,8 @@ export default function LaporanAdminPage() {
         if (saved) setSentReminders(JSON.parse(saved))
         const savedCustom = localStorage.getItem('spendly_custom_debtors')
         if (savedCustom) setCustomDebtors(JSON.parse(savedCustom))
+        const savedDeleted = localStorage.getItem('spendly_deleted_debtors')
+        if (savedDeleted) setDeletedDebtors(JSON.parse(savedDeleted))
         const savedVerif = localStorage.getItem('spendly_verification_list')
         if (savedVerif) setVerifiedTxs(JSON.parse(savedVerif))
         const savedUnits = localStorage.getItem('spendly_units')
@@ -184,7 +188,24 @@ export default function LaporanAdminPage() {
   const totalTerbayar = visibleRows.reduce((s, r) => s + r.terbayar, 0)
   const totalTunggakan = visibleRows.reduce((s, r) => s + r.tunggakan, 0)
   const totalPct = totalTerbit > 0 ? Math.min(100, Math.round((totalTerbayar / totalTerbit) * 100)) : 0
-  const activeDebtors = [...(customDebtors[periode] || []), ...periodData.debtors]
+  const activeDebtors = [...(customDebtors[periode] || []), ...periodData.debtors].filter(
+    (d) => !(deletedDebtors[periode] || []).includes(d.unit)
+  )
+
+  const handleDeleteDebtor = (unit: string, owner: string) => {
+    const nextCustomForPeriod = (customDebtors[periode] || []).filter((d) => d.unit !== unit)
+    const nextCustom = { ...customDebtors, [periode]: nextCustomForPeriod }
+    setCustomDebtors(nextCustom)
+    localStorage.setItem('spendly_custom_debtors', JSON.stringify(nextCustom))
+
+    const nextDeletedForPeriod = Array.from(new Set([...(deletedDebtors[periode] || []), unit]))
+    const nextDeleted = { ...deletedDebtors, [periode]: nextDeletedForPeriod }
+    setDeletedDebtors(nextDeleted)
+    localStorage.setItem('spendly_deleted_debtors', JSON.stringify(nextDeleted))
+
+    setToastMessage(`Pengingat tunggakan Unit ${unit} (${owner}) berhasil dihapus.`)
+    setTimeout(() => setToastMessage(null), 3000)
+  }
 
   // Detail seluruh penghuni yang pembayarannya sudah masuk untuk jenis tagihan & periode yang dipilih
   const paidResidentDetails = (() => {
@@ -908,6 +929,14 @@ export default function LaporanAdminPage() {
                         >
                           <Send className="w-3 h-3" />
                           <span>{sentAt ? 'Kirim ulang' : 'Kirim pengingat'}</span>
+                        </button>
+                        <button
+                          onClick={() => handleDeleteDebtor(d.unit, d.owner)}
+                          className="px-2.5 py-1.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-lg font-semibold text-[11px] transition-colors inline-flex items-center gap-1 active:scale-95"
+                          title="Hapus pengingat unit ini"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Hapus</span>
                         </button>
                       </div>
                     </td>

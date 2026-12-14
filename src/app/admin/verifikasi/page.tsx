@@ -33,7 +33,7 @@ function periodKey(label: string): number {
 
 export default function VerifikasiPembayaranPage() {
   const [list, setList] = useState(dummyVerificationList)
-  const [activeTab, setActiveTab] = useState<'semua' | 'menunggu' | 'terverifikasi' | 'gagal'>('semua')
+  const [activeTab, setActiveTab] = useState<'semua' | 'menunggu' | 'terverifikasi'>('semua')
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [sentFailedReminders, setSentFailedReminders] = useState<Record<string, string>>({})
   const [detailRow, setDetailRow] = useState<any>(null)
@@ -273,12 +273,13 @@ export default function VerifikasiPembayaranPage() {
     (item: any) => !item.awaitingPayment && (periodFilter === 'semua' || periodOf(item) === periodFilter)
   )
   const filteredList = periodList.filter((item) => {
+    if (item.status === 'gagal') return false
     if (activeTab === 'semua') return true
     return item.status === activeTab
   })
 
   const countMenunggu = periodList.filter((item) => item.status === 'menunggu').length
-  const countGagal = periodList.filter((item) => item.status === 'gagal').length
+
 
   return (
     <div className="space-y-6 max-w-7xl pb-16">
@@ -413,7 +414,6 @@ export default function VerifikasiPembayaranPage() {
             { id: 'semua', label: 'Semua' },
             { id: 'menunggu', label: `Menunggu (${countMenunggu})` },
             { id: 'terverifikasi', label: 'Terverifikasi' },
-            { id: 'gagal', label: `Gagal (${countGagal})` },
           ].map((tab) => (
             <button
               key={tab.id}

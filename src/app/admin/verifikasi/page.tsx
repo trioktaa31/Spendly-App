@@ -20,6 +20,9 @@ export default function VerifikasiPembayaranPage() {
   const [activeTab, setActiveTab] = useState<'semua' | 'menunggu' | 'terverifikasi' | 'gagal'>('semua')
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [sentFailedReminders, setSentFailedReminders] = useState<Record<string, string>>({})
+  const [detailRow, setDetailRow] = useState<any>(null)
+  const nowLabel = () =>
+    new Date().toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' WIB'
 
   useEffect(() => {
     try {
@@ -58,7 +61,7 @@ export default function VerifikasiPembayaranPage() {
 
   const handleVerify = (id: string, unit: string) => {
     setList((prev) => {
-      const updated = prev.map((item) => (item.id === id ? { ...item, status: 'terverifikasi' as const } : item))
+      const updated = prev.map((item) => (item.id === id ? { ...item, status: 'terverifikasi' as const, verifiedAt: nowLabel() } : item))
       const remaining = updated.filter((i) => i.status === 'menunggu' || i.status === 'gagal').length
       localStorage.setItem('spendly_verification_list', JSON.stringify(updated))
       localStorage.setItem('spendly_payment_count', String(remaining))
@@ -72,7 +75,7 @@ export default function VerifikasiPembayaranPage() {
   const handleVerifyAll = () => {
     setList((prev) => {
       const updated = prev.map((item) =>
-        item.status === 'menunggu' ? { ...item, status: 'terverifikasi' as const } : item
+        item.status === 'menunggu' ? { ...item, status: 'terverifikasi' as const, verifiedAt: nowLabel() } : item
       )
       const remaining = updated.filter((i) => i.status === 'gagal').length
       localStorage.setItem('spendly_verification_list', JSON.stringify(updated))
@@ -121,6 +124,98 @@ export default function VerifikasiPembayaranPage() {
 
   return (
     <div className="space-y-6 max-w-7xl pb-16">
+      {detailRow && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+          onClick={() => setDetailRow(null)}
+        >
+          <div
+            className="bg-white rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="font-bold text-base text-gray-900">Detail Pembayaran</h3>
+                <p className="text-[11px] text-gray-500">{'Unit ' + detailRow.unit + ' • ' + detailRow.owner}</p>
+              </div>
+              <button
+                onClick={() => setDetailRow(null)}
+                className="p-1.5 rounded-full hover:bg-cream-100 text-gray-400"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="bg-cream-50 border border-cream-200 rounded-xl p-3">
+                <span className="text-gray-400 block mb-0.5">Waktu pembayaran</span>
+                <span className="font-semibold text-gray-800">{detailRow.time}</span>
+              </div>
+              <div className="bg-cream-50 border border-cream-200 rounded-xl p-3">
+                <span className="text-gray-400 block mb-0.5">Metode pembayaran</span>
+                <span className="font-semibold text-gray-800">
+                  {detailRow.bankName || detailRow.bank + ' Virtual Account'}
+                </span>
+              </div>
+              <div className="bg-cream-50 border border-cream-200 rounded-xl p-3">
+                <span className="text-gray-400 block mb-0.5">Periode tagihan</span>
+                <span className="font-semibold text-gray-800">{detailRow.period || '-'}</span>
+              </div>
+              <div className="bg-cream-50 border border-cream-200 rounded-xl p-3">
+                <span className="text-gray-400 block mb-0.5">Jatuh tempo</span>
+                <span className="font-semibold text-gray-800">
+                  {detailRow.dueDate
+                    ? new Date(detailRow.dueDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+                    : '-'}
+                </span>
+              </div>
+              <div className="bg-cream-50 border border-cream-200 rounded-xl p-3">
+                <span className="text-gray-400 block mb-0.5">Status</span>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
+                  Terverifikasi
+                </span>
+              </div>
+              <div className="bg-cream-50 border border-cream-200 rounded-xl p-3">
+                <span className="text-gray-400 block mb-0.5">Diverifikasi pada</span>
+                <span className="font-semibold text-gray-800">{detailRow.verifiedAt || '-'}</span>
+              </div>
+            </div>
+
+            {Array.isArray(detailRow.rincian) && detailRow.rincian.length > 0 ? (
+              <div className="border border-cream-200 rounded-xl overflow-hidden">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-cream-50 text-gray-400 font-semibold text-left">
+                      <th className="py-2 px-3">Komponen</th>
+                      <th className="py-2 px-3">Keterangan</th>
+                      <th className="py-2 px-3 text-right">Jumlah</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-cream-100">
+                    {detailRow.rincian.map((r: any, i: number) => (
+                      <tr key={i}>
+                        <td className="py-2 px-3 font-semibold text-gray-800">{r.label}</td>
+                        <td className="py-2 px-3 text-gray-500">{r.note}</td>
+                        <td className="py-2 px-3 text-right font-semibold text-gray-900">{formatRupiah(r.amount)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="text-[11px] text-gray-500 bg-amber-50 border border-amber-200 rounded-xl p-3">
+                Rincian per komponen tidak tersimpan untuk transaksi ini (data contoh atau dibuat sebelum fitur rincian).
+              </div>
+            )}
+
+            <div className="flex justify-between items-center pt-2 border-t border-cream-200">
+              <span className="text-xs text-gray-500">Total pembayaran</span>
+              <span className="text-lg font-bold text-gray-900">{formatRupiah(detailRow.amount)}</span>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Title */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
         <div>
@@ -194,6 +289,7 @@ export default function VerifikasiPembayaranPage() {
                 <th className="py-3.5 px-4">Bank VA</th>
                 <th className="py-3.5 px-4">Jumlah</th>
                 <th className="py-3.5 px-4">Status</th>
+                <th className="py-3.5 px-4">Detail</th>
                 <th className="py-3.5 px-5 text-right">Aksi</th>
               </tr>
             </thead>
@@ -227,6 +323,18 @@ export default function VerifikasiPembayaranPage() {
                         ? 'Menunggu'
                         : 'Gagal'}
                     </span>
+                  </td>
+                  <td className="py-3.5 px-4">
+                    {row.status === 'terverifikasi' ? (
+                      <button
+                        onClick={() => setDetailRow(row)}
+                        className="px-3 py-1 border border-cream-300 hover:bg-cream-100 text-gray-700 rounded-lg font-semibold text-[11px] transition-colors"
+                      >
+                        Lihat detail
+                      </button>
+                    ) : (
+                      <span className="text-gray-300">-</span>
+                    )}
                   </td>
                   <td className="py-3.5 px-5 text-right">
                     {row.status === 'menunggu' ? (

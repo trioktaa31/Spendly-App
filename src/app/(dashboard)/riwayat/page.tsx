@@ -96,16 +96,34 @@ export default function RiwayatPage() {
   const totalPaidThisYear = paymentHistory.reduce((sum, item) => sum + item.amount, 0)
   const averageMonthly = Math.round(totalPaidThisYear / Math.max(1, paymentHistory.length))
 
-  // Grafik tren pengeluaran dinamis mengikuti pembayaran baru yang terverifikasi
-  const extraPaidTotal = paymentHistory
+  // Grafik tren pengeluaran dinamis mengikuti pembayaran selesai & bulannya
+  const monthNamesMap: Record<string, string> = {
+    januari: 'Jan', februari: 'Feb', maret: 'Mar', april: 'Apr', mei: 'Mei', juni: 'Jun',
+    juli: 'Jul', agustus: 'Agu', september: 'Sep', oktober: 'Okt', november: 'Nov', desember: 'Des',
+  }
+  const extraByMonth: Record<string, number> = {}
+  paymentHistory
     .filter((p) => !dummyPaymentHistory.some((d) => d.id === p.id))
-    .reduce((sum, p) => sum + p.amount, 0)
+    .forEach((p: any) => {
+      const labelSource = String(p.period || p.bill_type || '').toLowerCase()
+      const matchedKey = Object.keys(monthNamesMap).find((m) => labelSource.includes(m))
+      const shortMonth = matchedKey ? monthNamesMap[matchedKey] : 'Nov'
+      extraByMonth[shortMonth] = (extraByMonth[shortMonth] || 0) + (Number(p.amount) || 0)
+    })
 
-  const liveUsageChart = dummyUsageChart.map((point, idx) =>
-    idx === dummyUsageChart.length - 1 && extraPaidTotal > 0
-      ? { ...point, total: point.total + extraPaidTotal }
-      : point
-  )
+  const baseChart = dummyUsageChart.map((point) => ({
+    ...point,
+    total: point.total + (extraByMonth[point.month] || 0),
+  }))
+  const extraMonths = Object.keys(extraByMonth)
+    .filter((m) => !dummyUsageChart.some((d) => d.month === m))
+    .map((m) => ({
+      month: m,
+      listrik: 410,
+      air: 18,
+      total: extraByMonth[m],
+    }))
+  const liveUsageChart = [...baseChart, ...extraMonths]
 
   return (
     <div className="space-y-8 max-w-6xl pb-16">
@@ -188,7 +206,7 @@ export default function RiwayatPage() {
 
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={dummyUsageChart} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+            <AreaChart data={liveUsageChart} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#8B6914" stopOpacity={0.35} />

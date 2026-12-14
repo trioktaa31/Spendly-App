@@ -99,17 +99,39 @@ export default function TagihanPage() {
   const [selectedBillToPay, setSelectedBillToPay] = useState<BillItem | 'ALL' | null>(null)
   const [copied, setCopied] = useState(false)
   const [isPaidSuccess, setIsPaidSuccess] = useState(false)
-  const [vaSecondsLeft, setVaSecondsLeft] = useState(120)
+  const [vaSecondsLeft, setVaSecondsLeft] = useState(90)
   const [vaExpiredError, setVaExpiredError] = useState(false)
+  const [vaNumber, setVaNumber] = useState('')
 
   useEffect(() => {
     if (!isModalOpen || isPaidSuccess) return
     if (vaSecondsLeft <= 0) return
     const timer = setInterval(() => {
-      setVaSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1))
+      setVaSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setVaExpiredError(true)
+          try {
+            const existingRaw = localStorage.getItem('spendly_resident_notifications')
+            const existing = existingRaw ? JSON.parse(existingRaw) : []
+            const newNotif = {
+              id: `notif-va-expired-${Date.now()}`,
+              type: 'bill',
+              title: 'Pembayaran Gagal — VA Kedaluwarsa',
+              message: `Nomor VA ${selectedBank.name} (${vaNumber}) telah melewati batas waktu 1 menit 30 detik. Silakan buat VA baru untuk membayar.`,
+              unit: dummyResident.unit_number,
+              time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB',
+              read: false,
+            }
+            localStorage.setItem('spendly_resident_notifications', JSON.stringify([newNotif, ...existing]))
+            window.dispatchEvent(new Event('storage'))
+          } catch {}
+          return 0
+        }
+        return prev - 1
+      })
     }, 1000)
     return () => clearInterval(timer)
-  }, [isModalOpen, isPaidSuccess, vaSecondsLeft])
+  }, [isModalOpen, isPaidSuccess, vaSecondsLeft, selectedBank.name, vaNumber])
   const [paidAmount, setPaidAmount] = useState(0)
 
   const unpaidBills = bills.filter((b) => b.status === 'unpaid')
@@ -122,18 +144,18 @@ export default function TagihanPage() {
       ? selectedBillToPay.amount
       : 0
 
-  const vaNumber = generateVANumber(selectedBank.code)
-
   const handleOpenPay = (bill: BillItem | 'ALL') => {
     setSelectedBillToPay(bill)
     setIsPaidSuccess(false)
-    setVaSecondsLeft(120)
+    setVaNumber(generateVANumber(selectedBank.code))
+    setVaSecondsLeft(90)
     setVaExpiredError(false)
     setIsModalOpen(true)
   }
 
   const handleRenewVA = () => {
-    setVaSecondsLeft(120)
+    setVaNumber(generateVANumber(selectedBank.code))
+    setVaSecondsLeft(90)
     setVaExpiredError(false)
   }
 
@@ -511,7 +533,10 @@ export default function TagihanPage() {
                         <button
                           key={bank.name}
                           type="button"
-                          onClick={() => setSelectedBank(bank)}
+                          onClick={() => {
+                            setSelectedBank(bank)
+                            setVaNumber(generateVANumber(bank.code))
+                          }}
                           className={`p-3 rounded-xl border text-left text-xs transition-all flex items-center justify-between ${
                             selectedBank.name === bank.name
                               ? 'border-[#8B6914] bg-[#FDF8F0] ring-1 ring-[#8B6914]'
@@ -569,7 +594,7 @@ export default function TagihanPage() {
                   {(vaSecondsLeft === 0 || vaExpiredError) && (
                     <div className="p-3.5 bg-red-50 border border-red-200 rounded-2xl text-xs text-red-700 space-y-2">
                       <p className="font-bold">
-                        Pembayaran Gagal: Nomor VA telah kedaluwarsa (melebihi 2 menit).
+                        Pembayaran Gagal: Nomor VA telah kedaluwarsa (melebihi 1 menit 30 detik).
                       </p>
                       <p className="text-[11px] text-red-600">
                         Notifikasi gagal pembayaran telah dikirim ke portal Anda. Silakan buat VA baru untuk melanjutkan.
@@ -579,7 +604,7 @@ export default function TagihanPage() {
                         onClick={handleRenewVA}
                         className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-[11px] transition-colors"
                       >
-                        Buat VA Baru (2 Menit)
+                        Buat VA Baru (01:30)
                       </button>
                     </div>
                   )}

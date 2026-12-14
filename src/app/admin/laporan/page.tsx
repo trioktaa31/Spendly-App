@@ -169,14 +169,18 @@ export default function LaporanAdminPage() {
   const totalPct = totalTerbit > 0 ? Math.min(100, Math.round((totalTerbayar / totalTerbit) * 100)) : 0
   const activeDebtors = [...(customDebtors[periode] || []), ...periodData.debtors]
 
-  // Detail seluruh penghuni yang pembayarannya sudah masuk untuk jenis tagihan yang dipilih
+  // Detail seluruh penghuni yang pembayarannya sudah masuk untuk jenis tagihan & periode yang dipilih
   const paidResidentDetails = (() => {
     if (jenisFilter === 'Semua') return []
 
     const verifiedMap = new Map<string, { unit: string; owner: string; bank: string; time: string }>()
     verifiedTxs
-      .filter((tx) => tx.status === 'terverifikasi')
-      .forEach((tx) => {
+      .filter(
+        (tx: any) =>
+          tx.status === 'terverifikasi' &&
+          ((!tx.period && periode === 'November 2026') || tx.period === periode)
+      )
+      .forEach((tx: any) => {
         verifiedMap.set(tx.unit, {
           unit: tx.unit,
           owner: tx.owner,
@@ -185,18 +189,20 @@ export default function LaporanAdminPage() {
         })
       })
 
-    unitsList
-      .filter((u) => u.status === 'lunas')
-      .forEach((u) => {
-        if (!verifiedMap.has(u.unit)) {
-          verifiedMap.set(u.unit, {
-            unit: u.unit,
-            owner: u.owner,
-            bank: 'VA Bank',
-            time: `${periode}`,
-          })
-        }
-      })
+    if (periode === 'November 2026') {
+      unitsList
+        .filter((u) => u.status === 'lunas')
+        .forEach((u) => {
+          if (!verifiedMap.has(u.unit)) {
+            verifiedMap.set(u.unit, {
+              unit: u.unit,
+              owner: u.owner,
+              bank: 'VA Bank',
+              time: `${periode}`,
+            })
+          }
+        })
+    }
 
     return Array.from(verifiedMap.values()).map((entry) => {
       const unitInfo = unitsList.find((u) => u.unit === entry.unit)

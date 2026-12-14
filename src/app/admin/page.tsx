@@ -33,6 +33,7 @@ import {
   dummyAdminAnnouncements,
 } from '@/lib/dummy-admin-data'
 import { formatRupiah } from '@/lib/utils'
+import { MONTH_NAMES_ID } from '@/lib/sync-storage'
 
 export default function AdminDashboardPage() {
   const [toastMessage, setToastMessage] = useState<string | null>(null)
@@ -45,18 +46,26 @@ export default function AdminDashboardPage() {
   const [unpaidCount, setUnpaidCount] = useState<number>(42)
   const [draftCount, setDraftCount] = useState<number>(2)
   const [complaintCount, setComplaintCount] = useState<number>(2)
+  const [verifiedLive, setVerifiedLive] = useState<any[]>([])
+  const [recentTx, setRecentTx] = useState<any[]>(dummyVerificationList.slice(0, 4))
+  const [periodLabel, setPeriodLabel] = useState('November 2026')
 
   // Sinkronisasi otomatis dari localStorage saat halaman dimuat atau saat kembali ke tab ini
   const syncCountsFromStorage = () => {
+    const savedPeriod = localStorage.getItem('spendly_resident_bill_period')
+    if (savedPeriod) setPeriodLabel(savedPeriod)
+
     // 1. Verifikasi pembayaran (hanya yang menunggu atau gagal)
     const savedPayments = localStorage.getItem('spendly_verification_list')
     if (savedPayments) {
       try {
         const parsed = JSON.parse(savedPayments)
         const pendingOrFailed = parsed.filter(
-          (p: any) => p.status === 'menunggu' || p.status === 'gagal'
+          (p: any) => !p.awaitingPayment && (p.status === 'menunggu' || p.status === 'gagal')
         ).length
         setPaymentCount(pendingOrFailed)
+        setVerifiedLive(parsed.filter((p: any) => p.status === 'terverifikasi' && p.verifiedAt))
+        setRecentTx(parsed.filter((p: any) => !p.awaitingPayment).slice(0, 4))
       } catch (e) {}
     } else {
       const savedCount = localStorage.getItem('spendly_payment_count')
@@ -105,6 +114,29 @@ export default function AdminDashboardPage() {
       window.removeEventListener('focus', syncCountsFromStorage)
     }
   }, [])
+
+  // ===== Grafik pemasukan: data bawaan + pembayaran yang sudah diverifikasi admin =====
+  const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+  const monthKey = (label: string) => {
+    const parts = label.split(' ')
+    return Number(parts[1]) * 12 + MONTH_NAMES_ID.indexOf(parts[0])
+  }
+  const BASE_FIRST_KEY = 2026 * 12 + 5 // Juni 2026 = bulan pertama pada data bawaan grafik
+  const liveRevenue = verifiedLive
+    .map((i: any) => ({ key: monthKey(i.period || 'November 2026'), amount: Number(i.amount) || 0 }))
+    .filter((r) => !Number.isNaN(r.key))
+  const lastKey = Math.max(2026 * 12 + 10, ...liveRevenue.map((r) => r.key))
+  const chartData = Array.from({ length: 6 }, (_, idx) => {
+    const k = lastKey - 5 + idx
+    const baseIdx = k - BASE_FIRST_KEY
+    const base =
+      baseIdx >= 0 && baseIdx < dummyRevenue6Months.length
+        ? Number((dummyRevenue6Months[baseIdx] as any).amount) || 0
+        : 0
+    const extra = liveRevenue.filter((r) => r.key === k).reduce((sum, r) => sum + r.amount, 0) / 1000000
+    return { month: MONTH_SHORT[k % 12], amount: Math.round((base + extra) * 100) / 100 }
+  })
+  const avgChart = Math.round(chartData.reduce((sum, r) => sum + r.amount, 0) / chartData.length)
 
   const handleBroadcastReminder = () => {
     if (unpaidCount === 0) {
@@ -208,7 +240,7 @@ export default function AdminDashboardPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Dashboard Pengelola</h1>
           <p className="text-xs text-gray-500 mt-0.5">
-            Laporan penerimaan iuran dan status operasional unit bulan November 2026
+            Laporan penerimaan iuran dan status operasional unit bulan {periodLabel}
           </p>
         </div>
 
@@ -300,7 +332,7 @@ export default function AdminDashboardPage() {
                         : 'bg-emerald-200 text-emerald-800'
                     }`}
                   >
-                    {unpaidCount > 0 ? 'Batas: 20 November 2026' : '100% Terkumpul'}
+                    {unpaidCount > 0 ? 'Batas: 20 ' + periodLabel : '100% Terkumpul'}
                   </span>
                 </div>
                 <p className="text-xs text-gray-700 mt-1 leading-relaxed">
@@ -314,7 +346,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <>
                       Seluruh <strong>150 unit apartemen</strong> telah melunasi tagihan iuran
-                      November 2026. Lampu peringatan tunggakan telah dinonaktifkan otomatis.
+                      {periodLabel}. Lampu peringatan tunggakan telah dinonaktifkan otomatis.
                     </>
                   )}
                 </p>
@@ -429,13 +461,13 @@ export default function AdminDashboardPage() {
               <p className="text-xs text-gray-400">Akumulasi iuran IPL, listrik, air, dan parkir</p>
             </div>
             <span className="text-xs font-bold text-[#8B6914] bg-cream-100 px-3 py-1 rounded-full">
-              Rata-rata 279 juta per bulan
+              Rata-rata {avgChart} juta per bulan
             </span>
           </div>
 
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={dummyRevenue6Months} margin={{ top: 15, right: 10, left: -20, bottom: 0 }}>
+              <BarChart data={chartData} margin={{ top: 15, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#F0EBE1" vertical={false} />
                 <XAxis dataKey="month" stroke="#A89B87" fontSize={11} tickLine={false} />
                 <YAxis stroke="#A89B87" fontSize={11} tickLine={false} axisLine={false} />
@@ -584,11 +616,15 @@ export default function AdminDashboardPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-cream-100">
-              {dummyVerificationList.slice(0, 4).map((tx) => (
+              {recentTx.map((tx: any) => (
                 <tr key={tx.id} className="hover:bg-cream-50/60 transition-colors">
                   <td className="py-3 font-bold text-gray-900">{tx.unit}</td>
                   <td className="py-3 text-gray-700 font-medium">{tx.owner}</td>
-                  <td className="py-3 text-gray-500">IPL, Air, Listrik</td>
+                  <td className="py-3 text-gray-500">
+                    {Array.isArray(tx.rincian) && tx.rincian.length > 0
+                      ? tx.rincian.map((r: any) => String(r.label).split(' (')[0].replace('Tagihan ', '')).join(', ')
+                      : 'IPL, Air, Listrik'}
+                  </td>
                   <td className="py-3 font-semibold text-gray-900">{formatRupiah(tx.amount)}</td>
                   <td className="py-3">
                     <span

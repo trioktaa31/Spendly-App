@@ -14,6 +14,14 @@ import {
 } from 'lucide-react'
 import { dummyVerificationList } from '@/lib/dummy-admin-data'
 import { formatRupiah } from '@/lib/utils'
+import { MONTH_NAMES_ID, getAllPeriods } from '@/lib/sync-storage'
+
+const BASE_PERIOD_LABEL = 'November 2026'
+
+function periodKey(label: string): number {
+  const [name, year] = label.split(' ')
+  return Number(year) * 12 + MONTH_NAMES_ID.indexOf(name)
+}
 
 export default function VerifikasiPembayaranPage() {
   const [list, setList] = useState(dummyVerificationList)
@@ -21,6 +29,26 @@ export default function VerifikasiPembayaranPage() {
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [sentFailedReminders, setSentFailedReminders] = useState<Record<string, string>>({})
   const [detailRow, setDetailRow] = useState<any>(null)
+  const [periodFilter, setPeriodFilter] = useState<string>(BASE_PERIOD_LABEL)
+  const [periodChoices, setPeriodChoices] = useState<string[]>([BASE_PERIOD_LABEL])
+  // Transaksi lama (data contoh) tidak punya periode, jadi dianggap November 2026
+  const periodOf = (item: any): string => item.period || BASE_PERIOD_LABEL
+
+  useEffect(() => {
+    try {
+      const last = localStorage.getItem('spendly_resident_bill_period')
+      if (last) setPeriodFilter(last)
+    } catch {}
+  }, [])
+
+  useEffect(() => {
+    const labels = new Set<string>([BASE_PERIOD_LABEL])
+    getAllPeriods().forEach((p) => labels.add(p.label))
+    list.forEach((item: any) => {
+      if (item.period) labels.add(item.period)
+    })
+    setPeriodChoices(Array.from(labels).sort((a, b) => periodKey(b) - periodKey(a)))
+  }, [list])
   const nowLabel = () =>
     new Date().toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' WIB'
 
@@ -75,9 +103,11 @@ export default function VerifikasiPembayaranPage() {
   const handleVerifyAll = () => {
     setList((prev) => {
       const updated = prev.map((item) =>
-        item.status === 'menunggu' ? { ...item, status: 'terverifikasi' as const, verifiedAt: nowLabel() } : item
+        item.status === 'menunggu' && (periodFilter === 'semua' || periodOf(item) === periodFilter)
+          ? { ...item, status: 'terverifikasi' as const, verifiedAt: nowLabel() }
+          : item
       )
-      const remaining = updated.filter((i) => i.status === 'gagal').length
+      const remaining = updated.filter((i) => i.status === 'menunggu' || i.status === 'gagal').length
       localStorage.setItem('spendly_verification_list', JSON.stringify(updated))
       localStorage.setItem('spendly_payment_count', String(remaining))
       window.dispatchEvent(new Event('storage'))
@@ -114,13 +144,14 @@ export default function VerifikasiPembayaranPage() {
     setTimeout(() => setToastMessage(null), 3500)
   }
 
-  const filteredList = list.filter((item) => {
+  const periodList = list.filter((item) => periodFilter === 'semua' || periodOf(item) === periodFilter)
+  const filteredList = periodList.filter((item) => {
     if (activeTab === 'semua') return true
     return item.status === activeTab
   })
 
-  const countMenunggu = list.filter((item) => item.status === 'menunggu').length
-  const countGagal = list.filter((item) => item.status === 'gagal').length
+  const countMenunggu = periodList.filter((item) => item.status === 'menunggu').length
+  const countGagal = periodList.filter((item) => item.status === 'gagal').length
 
   return (
     <div className="space-y-6 max-w-7xl pb-16">
@@ -272,8 +303,20 @@ export default function VerifikasiPembayaranPage() {
         </div>
 
         {/* Period badge */}
-        <div className="text-xs font-semibold text-gray-600 bg-white border border-cream-300 px-3.5 py-1.5 rounded-xl">
-          Periode: <strong className="text-gray-900">Nov 2026</strong>
+        <div className="text-xs font-semibold text-gray-600 bg-white border border-cream-300 pl-3.5 pr-2 py-1 rounded-xl flex items-center gap-2">
+          <span>Periode:</span>
+          <select
+            value={periodFilter}
+            onChange={(e) => setPeriodFilter(e.target.value)}
+            className="bg-transparent font-bold text-gray-900 focus:outline-none py-1 cursor-pointer"
+          >
+            <option value="semua">Semua periode</option>
+            {periodChoices.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -372,7 +415,7 @@ export default function VerifikasiPembayaranPage() {
 
         {/* Footer */}
         <div className="p-4 border-t border-cream-200 text-xs text-gray-400">
-          Menampilkan {filteredList.length} dari {list.length} transaksi
+          Menampilkan {filteredList.length} dari {periodList.length} transaksi
         </div>
       </div>
     </div>

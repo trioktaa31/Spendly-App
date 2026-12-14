@@ -18,7 +18,6 @@ import {
 } from 'lucide-react'
 import { dummyDebtors, dummyUnits, dummyVerificationList } from '@/lib/dummy-admin-data'
 import { formatRupiah } from '@/lib/utils'
-import { MONTH_NAMES_ID, getAllPeriods } from '@/lib/sync-storage'
 
 interface ReportRow {
   jenis: 'IPL' | 'Air' | 'Listrik'
@@ -105,55 +104,8 @@ const PERIOD_REPORT_DATA: Record<
   },
 }
 
-function periodKey(label: string): number {
-  const [name, year] = label.split(' ')
-  return Number(year) * 12 + MONTH_NAMES_ID.indexOf(name)
-}
-
-// Data laporan untuk bulan yang tidak punya data contoh: dihitung dari tagihan
-// yang diterbitkan admin pada bulan itu (terbayar = sudah diverifikasi).
-function buildLivePeriodData(periode: string, txs: any[]) {
-  const latestByUnit = new Map<string, any>()
-  txs
-    .filter((t) => t.period === periode)
-    .forEach((t) => {
-      if (!latestByUnit.has(t.unit)) latestByUnit.set(t.unit, t)
-    })
-  const items = Array.from(latestByUnit.values())
-  const isPaid = (t: any) => t.status === 'terverifikasi'
-  const jenisList: { jenis: 'IPL' | 'Air' | 'Listrik'; fullLabel: string; key: string }[] = [
-    { jenis: 'IPL', fullLabel: 'Iuran Pemeliharaan Lingkungan (IPL)', key: 'ipl' },
-    { jenis: 'Air', fullLabel: 'Pemakaian Air Bersih', key: 'air' },
-    { jenis: 'Listrik', fullLabel: 'Pemakaian Listrik', key: 'listrik' },
-  ]
-  const rows: ReportRow[] = jenisList.map(({ jenis, fullLabel, key }) => {
-    const terbit = items.reduce((sum, t) => sum + (Number(t[key]) || 0), 0)
-    const terbayar = items.filter(isPaid).reduce((sum, t) => sum + (Number(t[key]) || 0), 0)
-    return {
-      jenis,
-      fullLabel,
-      terbit,
-      terbayar,
-      tunggakan: terbit - terbayar,
-      pct: terbit > 0 ? Math.round((terbayar / terbit) * 100) : 0,
-    }
-  })
-  const paidUnits = items.filter(isPaid).length
-  const debtors: DebtorItem[] = items
-    .filter((t) => !isPaid(t))
-    .map((t) => ({ unit: t.unit, owner: t.owner, duration: '1 bulan', amount: t.amount }))
-  return { paidUnits, unpaidUnits: items.length - paidUnits, rows, debtors }
-}
-
 export default function LaporanAdminPage() {
   const [periode, setPeriode] = useState('November 2026')
-  const [periodChoices, setPeriodChoices] = useState<string[]>([
-    'Januari 2027',
-    'Desember 2026',
-    'November 2026',
-    'Oktober 2026',
-    'September 2026',
-  ])
   const [jenisFilter, setJenisFilter] = useState('Semua')
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [isExportingExcel, setIsExportingExcel] = useState(false)
@@ -196,28 +148,7 @@ export default function LaporanAdminPage() {
     }
   }, [])
 
-  useEffect(() => {
-    const syncPeriods = () => {
-      const labels = new Set<string>([
-        ...Object.keys(PERIOD_REPORT_DATA),
-        ...getAllPeriods().map((p) => p.label),
-      ])
-      setPeriodChoices(Array.from(labels).sort((a, b) => periodKey(b) - periodKey(a)))
-    }
-    syncPeriods()
-    window.addEventListener('storage', syncPeriods)
-    window.addEventListener('focus', syncPeriods)
-    return () => {
-      window.removeEventListener('storage', syncPeriods)
-      window.removeEventListener('focus', syncPeriods)
-    }
-  }, [])
-
-  const hasLive = verifiedTxs.some((t: any) => t.period === periode)
-  const periodData =
-    hasLive || !PERIOD_REPORT_DATA[periode]
-      ? buildLivePeriodData(periode, verifiedTxs)
-      : PERIOD_REPORT_DATA[periode]
+  const periodData = PERIOD_REPORT_DATA[periode] || PERIOD_REPORT_DATA['November 2026']
   const visibleRows =
     jenisFilter === 'Semua'
       ? periodData.rows
@@ -229,33 +160,12 @@ export default function LaporanAdminPage() {
   const activeDebtors = [...(customDebtors[periode] || []), ...periodData.debtors]
 
   // Detail seluruh penghuni yang pembayarannya sudah masuk untuk jenis tagihan yang dipilih
-  const paidResidentDetails: any[] = (() => {
+  const paidResidentDetails = (() => {
     if (jenisFilter === 'Semua') return []
-
-    if (hasLive) {
-      const key = jenisFilter === 'IPL' ? 'ipl' : jenisFilter === 'Air' ? 'air' : 'listrik'
-      const seen = new Set<string>()
-      const out: any[] = []
-      verifiedTxs.forEach((t: any) => {
-        if (t.period !== periode || seen.has(t.unit)) return
-        seen.add(t.unit)
-        if (t.status !== 'terverifikasi') return
-        out.push({
-          unit: t.unit,
-          owner: t.owner,
-          bank: t.bank,
-          time: t.time,
-          jenis: jenisFilter,
-          detail: 'Tagihan ' + jenisFilter + ' periode ' + periode,
-          amount: Number(t[key]) || 0,
-        })
-      })
-      return out
-    }
 
     const verifiedMap = new Map<string, { unit: string; owner: string; bank: string; time: string }>()
     verifiedTxs
-      .filter((tx) => tx.status === 'terverifikasi' && ((tx as any).period ? (tx as any).period === periode : !!PERIOD_REPORT_DATA[periode]))
+      .filter((tx) => tx.status === 'terverifikasi')
       .forEach((tx) => {
         verifiedMap.set(tx.unit, {
           unit: tx.unit,
@@ -266,7 +176,7 @@ export default function LaporanAdminPage() {
       })
 
     unitsList
-      .filter((u) => u.status === 'lunas' && !!PERIOD_REPORT_DATA[periode])
+      .filter((u) => u.status === 'lunas')
       .forEach((u) => {
         if (!verifiedMap.has(u.unit)) {
           verifiedMap.set(u.unit, {
@@ -722,11 +632,11 @@ export default function LaporanAdminPage() {
               onChange={(e) => setPeriode(e.target.value)}
               className="bg-cream-100 border border-cream-300 rounded-xl px-3 py-1.5 font-bold text-gray-800 focus:outline-none"
             >
-              {periodChoices.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
+              <option value="Januari 2027">Januari 2027</option>
+              <option value="Desember 2026">Desember 2026</option>
+              <option value="November 2026">November 2026</option>
+              <option value="Oktober 2026">Oktober 2026</option>
+              <option value="September 2026">September 2026</option>
             </select>
           </div>
 
@@ -854,7 +764,7 @@ export default function LaporanAdminPage() {
                 Detail Pembayaran Masuk Penghuni — {jenisFilter} ({periode})
               </h3>
               <p className="text-[11px] text-gray-500 mt-0.5">
-                Menampilkan {paidResidentDetails.length} unit penghuni yang pembayarannya sudah masuk &amp; terverifikasi untuk kategori {jenisFilter}.{!hasLive && PERIOD_REPORT_DATA[periode] ? ' Rekap di atas memakai data contoh seluruh gedung, sedangkan daftar ini hanya unit yang tercatat di aplikasi.' : ''}
+                Menampilkan {paidResidentDetails.length} unit penghuni yang pembayarannya sudah masuk &amp; terverifikasi untuk kategori {jenisFilter}.
               </p>
             </div>
             <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 self-start sm:self-auto">

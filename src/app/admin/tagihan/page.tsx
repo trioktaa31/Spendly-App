@@ -139,10 +139,6 @@ export default function KelolaTagihanPage() {
         unit: currentUnit.unit,
         owner: currentUnit.owner,
         bank: 'VA Tagihan',
-        period: selectedPeriod,
-        ipl: biayaIPL,
-        air: biayaAir,
-        listrik: biayaListrik,
         amount: totalTagihan,
         status: 'menunggu' as const,
       }

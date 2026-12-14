@@ -154,29 +154,49 @@ export default function LaporanAdminPage() {
 
   const periodData = PERIOD_REPORT_DATA[periode] || PERIOD_REPORT_DATA['November 2026']
 
-  const newlyVerifiedTxs = verifiedTxs.filter(
-    (tx: any) =>
-      tx.status === 'terverifikasi' &&
-      !dummyVerificationList.some((d) => d.id === tx.id && d.status === 'terverifikasi') &&
-      ((!tx.period && periode === 'November 2026') || tx.period === periode)
-  )
-
-  const extraByJenis: Record<'IPL' | 'Air' | 'Listrik', number> = { IPL: 0, Air: 0, Listrik: 0 }
-  newlyVerifiedTxs.forEach((tx: any) => {
+  const splitTxByJenis = (tx: any): Record<'IPL' | 'Air' | 'Listrik', number> => {
     const unitInfo = unitsList.find((u) => u.unit === tx.unit)
     const area = unitInfo?.area || 54
     const airUsage = unitInfo ? Math.max(10, unitInfo.airMeterAkhir - unitInfo.airMeterAwal) : 16
     const listrikUsage = unitInfo ? Math.max(250, unitInfo.listrikMeterAkhir - unitInfo.listrikMeterAwal) : 380
-    extraByJenis.IPL += area * 25000
-    extraByJenis.Air += airUsage * 27083
-    extraByJenis.Listrik += listrikUsage * 2451
+    return {
+      IPL: area * 25000,
+      Air: airUsage * 27083,
+      Listrik: listrikUsage * 2451,
+    }
+  }
+
+  // 1. Pemasukan terverifikasi khusus untuk periode yang dipilih
+  const periodVerifiedTxs = verifiedTxs.filter(
+    (tx: any) =>
+      tx.status === 'terverifikasi' &&
+      ((!tx.period && periode === 'November 2026') || tx.period === periode)
+  )
+
+  const paidByJenis: Record<'IPL' | 'Air' | 'Listrik', number> = { IPL: 0, Air: 0, Listrik: 0 }
+  periodVerifiedTxs.forEach((tx: any) => {
+    const parts = splitTxByJenis(tx)
+    paidByJenis.IPL += parts.IPL
+    paidByJenis.Air += parts.Air
+    paidByJenis.Listrik += parts.Listrik
+  })
+
+  // 2. Total tunggakan dari seluruh bulan (status menunggu di Verifikasi)
+  const allUnpaidTxs = verifiedTxs.filter((tx: any) => tx.status === 'menunggu')
+  const unpaidByJenis: Record<'IPL' | 'Air' | 'Listrik', number> = { IPL: 0, Air: 0, Listrik: 0 }
+  allUnpaidTxs.forEach((tx: any) => {
+    const parts = splitTxByJenis(tx)
+    unpaidByJenis.IPL += parts.IPL
+    unpaidByJenis.Air += parts.Air
+    unpaidByJenis.Listrik += parts.Listrik
   })
 
   const adjustedRows = periodData.rows.map((r) => {
-    const terbayar = Math.min(r.terbit, r.terbayar + (extraByJenis[r.jenis] || 0))
-    const tunggakan = Math.max(0, r.terbit - terbayar)
-    const pct = r.terbit > 0 ? Math.min(100, Math.round((terbayar / r.terbit) * 100)) : 0
-    return { ...r, terbayar, tunggakan, pct }
+    const terbayar = paidByJenis[r.jenis] || 0
+    const tunggakan = unpaidByJenis[r.jenis] || 0
+    const terbit = terbayar + tunggakan
+    const pct = terbit > 0 ? Math.min(100, Math.round((terbayar / terbit) * 100)) : 0
+    return { ...r, terbit, terbayar, tunggakan, pct }
   })
 
   const visibleRows =

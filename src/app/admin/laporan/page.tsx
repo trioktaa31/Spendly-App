@@ -153,10 +153,20 @@ export default function LaporanAdminPage() {
     jenisFilter === 'Semua'
       ? periodData.rows
       : periodData.rows.filter((r) => r.jenis === jenisFilter)
+
+  const newlyVerifiedAmount = verifiedTxs
+    .filter(
+      (tx: any) =>
+        tx.status === 'terverifikasi' &&
+        !dummyVerificationList.some((d) => d.id === tx.id && d.status === 'terverifikasi') &&
+        (!tx.period || tx.period === periode)
+    )
+    .reduce((sum: number, tx: any) => sum + (Number(tx.amount) || 0), 0)
+
   const totalTerbit = visibleRows.reduce((s, r) => s + r.terbit, 0)
-  const totalTerbayar = visibleRows.reduce((s, r) => s + r.terbayar, 0)
-  const totalTunggakan = visibleRows.reduce((s, r) => s + r.tunggakan, 0)
-  const totalPct = totalTerbit > 0 ? Math.round((totalTerbayar / totalTerbit) * 100) : 0
+  const totalTerbayar = visibleRows.reduce((s, r) => s + r.terbayar, 0) + newlyVerifiedAmount
+  const totalTunggakan = Math.max(0, visibleRows.reduce((s, r) => s + r.tunggakan, 0) - newlyVerifiedAmount)
+  const totalPct = totalTerbit > 0 ? Math.min(100, Math.round((totalTerbayar / totalTerbit) * 100)) : 0
   const activeDebtors = [...(customDebtors[periode] || []), ...periodData.debtors]
 
   // Detail seluruh penghuni yang pembayarannya sudah masuk untuk jenis tagihan yang dipilih

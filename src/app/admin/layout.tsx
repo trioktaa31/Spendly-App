@@ -1,5 +1,5 @@
 import AdminSidebar from '@/components/AdminSidebar'
-import { Bell } from 'lucide-react'
+import AdminNotificationBell from '@/components/AdminNotificationBell'
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -20,10 +20,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <div className="relative p-2.5 bg-white rounded-xl border border-cream-300 shadow-sm cursor-pointer hover:bg-cream-50">
-              <Bell className="w-4 h-4 text-gray-600" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full" />
-            </div>
+            <AdminNotificationBell />
             <div className="flex items-center gap-2.5 pl-2 border-l border-cream-300">
               <div className="w-8 h-8 rounded-full bg-[#8B6914] text-white flex items-center justify-center font-bold text-xs">
                 A

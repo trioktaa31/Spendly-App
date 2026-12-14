@@ -71,7 +71,14 @@ export default function RiwayatPage() {
         if (saved) {
           const parsed = JSON.parse(saved)
           if (Array.isArray(parsed) && parsed.length > 0) {
-            setPaymentHistory([...parsed, ...dummyPaymentHistory])
+            const seen = new Set<string>()
+            const merged = [...parsed, ...dummyPaymentHistory].filter((item: any) => {
+              const key = item.id || `${item.bill_type}-${item.paid_at}-${item.amount}`
+              if (seen.has(key)) return false
+              seen.add(key)
+              return true
+            })
+            setPaymentHistory(merged)
             return
           }
         }

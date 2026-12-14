@@ -149,23 +149,40 @@ export default function LaporanAdminPage() {
   }, [])
 
   const periodData = PERIOD_REPORT_DATA[periode] || PERIOD_REPORT_DATA['November 2026']
+
+  const newlyVerifiedTxs = verifiedTxs.filter(
+    (tx: any) =>
+      tx.status === 'terverifikasi' &&
+      !dummyVerificationList.some((d) => d.id === tx.id && d.status === 'terverifikasi') &&
+      ((!tx.period && periode === 'November 2026') || tx.period === periode)
+  )
+
+  const extraByJenis: Record<'IPL' | 'Air' | 'Listrik', number> = { IPL: 0, Air: 0, Listrik: 0 }
+  newlyVerifiedTxs.forEach((tx: any) => {
+    const unitInfo = unitsList.find((u) => u.unit === tx.unit)
+    const area = unitInfo?.area || 54
+    const airUsage = unitInfo ? Math.max(10, unitInfo.airMeterAkhir - unitInfo.airMeterAwal) : 16
+    const listrikUsage = unitInfo ? Math.max(250, unitInfo.listrikMeterAkhir - unitInfo.listrikMeterAwal) : 380
+    extraByJenis.IPL += area * 25000
+    extraByJenis.Air += airUsage * 27083
+    extraByJenis.Listrik += listrikUsage * 2451
+  })
+
+  const adjustedRows = periodData.rows.map((r) => {
+    const terbayar = Math.min(r.terbit, r.terbayar + (extraByJenis[r.jenis] || 0))
+    const tunggakan = Math.max(0, r.terbit - terbayar)
+    const pct = r.terbit > 0 ? Math.min(100, Math.round((terbayar / r.terbit) * 100)) : 0
+    return { ...r, terbayar, tunggakan, pct }
+  })
+
   const visibleRows =
     jenisFilter === 'Semua'
-      ? periodData.rows
-      : periodData.rows.filter((r) => r.jenis === jenisFilter)
-
-  const newlyVerifiedAmount = verifiedTxs
-    .filter(
-      (tx: any) =>
-        tx.status === 'terverifikasi' &&
-        !dummyVerificationList.some((d) => d.id === tx.id && d.status === 'terverifikasi') &&
-        (!tx.period || tx.period === periode)
-    )
-    .reduce((sum: number, tx: any) => sum + (Number(tx.amount) || 0), 0)
+      ? adjustedRows
+      : adjustedRows.filter((r) => r.jenis === jenisFilter)
 
   const totalTerbit = visibleRows.reduce((s, r) => s + r.terbit, 0)
-  const totalTerbayar = visibleRows.reduce((s, r) => s + r.terbayar, 0) + newlyVerifiedAmount
-  const totalTunggakan = Math.max(0, visibleRows.reduce((s, r) => s + r.tunggakan, 0) - newlyVerifiedAmount)
+  const totalTerbayar = visibleRows.reduce((s, r) => s + r.terbayar, 0)
+  const totalTunggakan = visibleRows.reduce((s, r) => s + r.tunggakan, 0)
   const totalPct = totalTerbit > 0 ? Math.min(100, Math.round((totalTerbayar / totalTerbit) * 100)) : 0
   const activeDebtors = [...(customDebtors[periode] || []), ...periodData.debtors]
 

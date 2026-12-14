@@ -62,6 +62,7 @@ export default function DashboardPage() {
   const [billPeriod, setBillPeriod] = useState('November 2026')
   const [unreadNotifs, setUnreadNotifs] = useState<any[]>([])
   const [announcements, setAnnouncements] = useState<any[]>(dummyAnnouncements)
+  const [paymentHistory, setPaymentHistory] = useState<any[]>(dummyPaymentHistory)
 
   const loadBills = () => {
     const saved = localStorage.getItem('spendly_resident_bills')
@@ -78,6 +79,23 @@ export default function DashboardPage() {
       try {
         const parsed = JSON.parse(savedNotifs)
         setUnreadNotifs(parsed.filter(() => false)) // banner notifikasi tagihan dinonaktifkan
+      } catch (e) {}
+    }
+
+    const savedHistory = localStorage.getItem('spendly_payment_history')
+    if (savedHistory) {
+      try {
+        const parsed = JSON.parse(savedHistory)
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const seen = new Set<string>()
+          const merged = [...parsed, ...dummyPaymentHistory].filter((item: any) => {
+            const key = item.id || `${item.bill_type}-${item.paid_at}-${item.amount}`
+            if (seen.has(key)) return false
+            seen.add(key)
+            return true
+          })
+          setPaymentHistory(merged)
+        }
       } catch (e) {}
     }
   }
@@ -130,8 +148,9 @@ export default function DashboardPage() {
 
   const unpaidBills = bills.filter((b) => b.status === 'unpaid')
   const totalTagihan = unpaidBills.reduce((sum, b) => sum + b.amount, 0)
-  const recentPayments = dummyPaymentHistory
+  const recentPayments = [...paymentHistory]
     .filter((p) => p.status === 'paid' || p.status === 'success')
+    .sort((a: any, b: any) => new Date(b.paid_at).getTime() - new Date(a.paid_at).getTime())
     .slice(0, 3)
   const recentAnnouncements = announcements.slice(0, 3)
 

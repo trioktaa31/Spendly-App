@@ -1,4 +1,5 @@
 'use client'
+import { Car } from 'lucide-react'
 
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
@@ -269,11 +270,15 @@ export default function DashboardPage() {
       </div>
 
       {/* Bill Cards Row */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         {bills
-          .filter((b) => ['ipl', 'air', 'listrik'].includes(b.bill_type))
+          .filter((b) => ['ipl', 'air', 'listrik', 'parkir'].includes(b.bill_type))
           .map((bill) => {
-            const iconInfo = billIcons[bill.bill_type] || billIcons.ipl
+            const iconInfo =
+              billIcons[bill.bill_type] ||
+              (bill.bill_type === 'parkir'
+                ? { icon: <Car className="w-5 h-5 text-purple-600" />, color: 'bg-purple-100' }
+                : billIcons.ipl)
             return (
               <motion.div key={bill.id} variants={item}>
                 <Link href="/tagihan" className="block">

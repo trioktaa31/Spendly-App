@@ -44,6 +44,10 @@ export default function KelolaTagihanPage() {
   const [listrikAkhir, setListrikAkhir] = useState<number>(currentUnit.listrikMeterAkhir)
   const [luasUnit, setLuasUnit] = useState<number>(currentUnit.area)
   const [tarifIPL, setTarifIPL] = useState<number>(25000)
+  const [includeParkir, setIncludeParkir] = useState(true)
+  const [jenisKendaraan, setJenisKendaraan] = useState<'mobil' | 'motor'>('mobil')
+  const [platNomor, setPlatNomor] = useState('B 1234 OKT')
+  const TARIF_PARKIR: Record<'mobil' | 'motor', number> = { mobil: 150000, motor: 50000 }
 
   const [notification, setNotification] = useState<string | null>(null)
 
@@ -54,7 +58,8 @@ export default function KelolaTagihanPage() {
   const biayaIPL = luasUnit * tarifIPL
   const biayaAir = pemakaianAir * 27083 // approx Rp 487.500 for 18 m³
   const biayaListrik = pemakaianListrik * 2451 // approx Rp 1.010.000 for 412 kWh
-  const totalTagihan = biayaIPL + biayaAir + biayaListrik
+  const biayaParkir = includeParkir ? TARIF_PARKIR[jenisKendaraan] : 0
+  const totalTagihan = biayaIPL + biayaAir + biayaListrik + biayaParkir
 
   const handleUnitChange = (id: string) => {
     setSelectedUnitId(id)
@@ -79,7 +84,7 @@ export default function KelolaTagihanPage() {
     const dueDate = `${activePeriodObj.year}-${padMonth}-20`
 
     // Buat data tagihan riil yang akan langsung masuk ke portal penghuni (Okta - Unit A-12/05)
-    const newBills = [
+    const newBills: any[] = [
       {
         id: `bill-ipl-${Date.now()}`,
         bill_type: 'ipl',
@@ -124,6 +129,22 @@ export default function KelolaTagihanPage() {
         lastMonthAmount: 965000,
       },
     ]
+
+    if (includeParkir) {
+      newBills.push({
+        id: 'bill-parkir-' + Date.now(),
+        bill_type: 'parkir',
+        amount: biayaParkir,
+        period_month: activePeriodObj.month,
+        period_year: activePeriodObj.year,
+        usage_amount: 1,
+        usage_unit: jenisKendaraan === 'mobil' ? 'Mobil' : 'Motor',
+        due_date: dueDate,
+        status: 'unpaid',
+        label: 'Tagihan Parkir (' + selectedPeriod + ')',
+        description: '1 ' + (jenisKendaraan === 'mobil' ? 'Mobil' : 'Motor') + ' Berlangganan (' + (platNomor.trim() || '-') + ')',
+      })
+    }
 
     localStorage.setItem('spendly_resident_bills', JSON.stringify(newBills))
     localStorage.setItem('spendly_resident_bill_period', selectedPeriod)
@@ -281,6 +302,45 @@ export default function KelolaTagihanPage() {
                 ))}
               </select>
             </div>
+          </div>
+
+          {/* Tagihan Parkir */}
+          <div className="rounded-xl border border-cream-300 bg-cream-50/50 p-4 space-y-3">
+            <label className="flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeParkir}
+                onChange={(e) => setIncludeParkir(e.target.checked)}
+              />
+              Sertakan tagihan parkir
+            </label>
+            {includeParkir && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-semibold text-gray-600 block mb-1.5">Jenis kendaraan</label>
+                  <select
+                    value={jenisKendaraan}
+                    onChange={(e) => setJenisKendaraan(e.target.value as 'mobil' | 'motor')}
+                    className="w-full text-xs font-semibold p-3 rounded-xl border border-cream-300 bg-white focus:outline-none focus:ring-1 focus:ring-[#8B6914]"
+                  >
+                    <option value="mobil">{'Mobil (' + formatRupiah(TARIF_PARKIR.mobil) + '/bulan)'}</option>
+                    <option value="motor">{'Motor (' + formatRupiah(TARIF_PARKIR.motor) + '/bulan)'}</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-gray-600 block mb-1.5">Plat nomor</label>
+                  <input
+                    type="text"
+                    value={platNomor}
+                    onChange={(e) => setPlatNomor(e.target.value)}
+                    className="w-full text-xs font-semibold p-3 rounded-xl border border-cream-300 bg-white focus:outline-none focus:ring-1 focus:ring-[#8B6914]"
+                  />
+                </div>
+                <p className="sm:col-span-2 text-[11px] text-gray-500">
+                  {'Biaya parkir ' + formatRupiah(biayaParkir) + ' ditambahkan ke total tagihan unit.'}
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Water Meter */}

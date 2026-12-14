@@ -37,7 +37,7 @@ export default function AdminSidebar() {
   const pathname = usePathname()
   const router = useRouter()
   const defaultPendingOrFailed = dummyVerificationList.filter(
-    (v) => v.status === 'menunggu' || v.status === 'gagal'
+    (v) => v.status === 'menunggu' && !(v as any).awaitingPayment
   ).length
   const [mobileOpen, setMobileOpen] = useState(false)
   const [paymentCount, setPaymentCount] = useState(defaultPendingOrFailed)
@@ -50,7 +50,7 @@ export default function AdminSidebar() {
         try {
           const parsed = JSON.parse(savedList)
           const count = parsed.filter(
-            (v: any) => v.status === 'menunggu' || v.status === 'gagal'
+            (v: any) => v.status === 'menunggu' && !v.awaitingPayment
           ).length
           setPaymentCount(count)
         } catch {

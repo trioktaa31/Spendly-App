@@ -26,13 +26,13 @@ export default function AdminNotificationBell() {
       const savedVerif = localStorage.getItem('spendly_verification_list')
       const verifList = savedVerif ? JSON.parse(savedVerif) : dummyVerificationList
       const pendingVerif = verifList.filter(
-        (v: any) => !v.awaitingPayment && (v.status === 'menunggu' || v.status === 'gagal')
+        (v: any) => !v.awaitingPayment && v.status === 'menunggu'
       )
       if (pendingVerif.length > 0) {
         nextItems.push({
           id: 'notif-verif',
-          title: `${pendingVerif.length} Pembayaran Perlu Verifikasi`,
-          desc: `Terdapat transaksi menunggu/gagal (terbaru: Unit ${pendingVerif[0].unit}).`,
+          title: `${pendingVerif.length} Pembayaran Masuk`,
+          desc: `Menunggu verifikasi admin (terbaru: Unit ${pendingVerif[0].unit}).`,
           href: '/admin/verifikasi',
           type: 'verifikasi',
         })

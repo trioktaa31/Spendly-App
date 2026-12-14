@@ -11,6 +11,7 @@ import {
   Building,
   Filter,
   Send,
+  Trash2,
 } from 'lucide-react'
 import { dummyVerificationList } from '@/lib/dummy-admin-data'
 import { formatRupiah } from '@/lib/utils'
@@ -74,7 +75,7 @@ export default function VerifikasiPembayaranPage() {
           const parsed = JSON.parse(saved)
           setList(parsed)
           const pendingOrFailed = parsed.filter(
-            (i: any) => !i.awaitingPayment && (i.status === 'menunggu' || i.status === 'gagal')
+            (i: any) => !i.awaitingPayment && i.status === 'menunggu'
           ).length
           localStorage.setItem('spendly_payment_count', String(pendingOrFailed))
           return
@@ -203,6 +204,19 @@ export default function VerifikasiPembayaranPage() {
 
     setToastMessage(`Pengingat pembayaran gagal berhasil dikirimkan ke ${row.owner} (Unit ${row.unit})!`)
     setTimeout(() => setToastMessage(null), 3500)
+  }
+
+  const handleDeleteFailed = (id: string, unit: string) => {
+    setList((prev) => {
+      const updated = prev.filter((item) => item.id !== id)
+      const remaining = updated.filter((i: any) => !i.awaitingPayment && i.status === 'menunggu').length
+      localStorage.setItem('spendly_verification_list', JSON.stringify(updated))
+      localStorage.setItem('spendly_payment_count', String(remaining))
+      window.dispatchEvent(new Event('storage'))
+      return updated
+    })
+    setToastMessage(`Data pembayaran gagal Unit ${unit} berhasil dihapus dari daftar.`)
+    setTimeout(() => setToastMessage(null), 3000)
   }
 
   // Setelah admin memverifikasi: tagihan penghuni jadi Lunas, masuk riwayat, status unit diperbarui
@@ -514,6 +528,14 @@ export default function VerifikasiPembayaranPage() {
                         >
                           <Send className="w-3 h-3" />
                           <span>{sentFailedReminders[row.id] ? 'Kirim Ulang' : 'Kirim Pengingat'}</span>
+                        </button>
+                        <button
+                          onClick={() => handleDeleteFailed(row.id, row.unit)}
+                          className="px-2.5 py-1 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-lg font-semibold text-[11px] transition-colors inline-flex items-center gap-1 active:scale-95"
+                          title="Hapus jika pembayaran sudah berhasil"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Hapus</span>
                         </button>
                       </div>
                     ) : (

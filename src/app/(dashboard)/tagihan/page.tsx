@@ -142,6 +142,14 @@ export default function TagihanPage() {
       unit: 'A-12/05',
       owner: 'Okta',
       bank: selectedBank.name.split(' ')[0],
+      bankName: selectedBank.name,
+      period: billPeriod,
+      rincian: (selectedBillToPay === 'ALL'
+        ? bills.filter((b) => b.status === 'unpaid')
+        : selectedBillToPay
+        ? [selectedBillToPay]
+        : []
+      ).map((b) => ({ label: b.label, amount: b.amount, note: b.description })),
       amount: amountPaid,
       status: 'menunggu' as const,
     }

@@ -192,6 +192,17 @@ export default function KelolaTagihanPage() {
         unit: currentUnit.unit,
         owner: currentUnit.owner,
         bank: 'VA Tagihan',
+        bankName: 'Virtual Account (tagihan diterbitkan pengelola)',
+        period: selectedPeriod,
+        dueDate: dueDate,
+        rincian: [
+          { label: 'IPL', amount: biayaIPL, note: luasUnit + ' m² x Rp' + tarifIPL.toLocaleString('id-ID') + '/m²' },
+          { label: 'Air', amount: biayaAir, note: pemakaianAir + ' m³ (meter ' + airAwal + ' - ' + airAkhir + ')' },
+          { label: 'Listrik', amount: biayaListrik, note: pemakaianListrik + ' kWh (meter ' + listrikAwal + ' - ' + listrikAkhir + ')' },
+          ...(includeParkir
+            ? [{ label: 'Parkir', amount: biayaParkir, note: (jenisKendaraan === 'mobil' ? 'Mobil' : 'Motor') + ' (' + (platNomor.trim() || '-') + ')' }]
+            : []),
+        ],
         amount: totalTagihan,
         status: 'menunggu' as const,
       }

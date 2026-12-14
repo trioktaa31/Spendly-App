@@ -213,7 +213,11 @@ export default function LaporanAdminPage() {
     }
   }, [])
 
-  const periodData = PERIOD_REPORT_DATA[periode] || buildLivePeriodData(periode, verifiedTxs)
+  const hasLive = verifiedTxs.some((t: any) => t.period === periode)
+  const periodData =
+    hasLive || !PERIOD_REPORT_DATA[periode]
+      ? buildLivePeriodData(periode, verifiedTxs)
+      : PERIOD_REPORT_DATA[periode]
   const visibleRows =
     jenisFilter === 'Semua'
       ? periodData.rows
@@ -225,8 +229,29 @@ export default function LaporanAdminPage() {
   const activeDebtors = [...(customDebtors[periode] || []), ...periodData.debtors]
 
   // Detail seluruh penghuni yang pembayarannya sudah masuk untuk jenis tagihan yang dipilih
-  const paidResidentDetails = (() => {
+  const paidResidentDetails: any[] = (() => {
     if (jenisFilter === 'Semua') return []
+
+    if (hasLive) {
+      const key = jenisFilter === 'IPL' ? 'ipl' : jenisFilter === 'Air' ? 'air' : 'listrik'
+      const seen = new Set<string>()
+      const out: any[] = []
+      verifiedTxs.forEach((t: any) => {
+        if (t.period !== periode || seen.has(t.unit)) return
+        seen.add(t.unit)
+        if (t.status !== 'terverifikasi') return
+        out.push({
+          unit: t.unit,
+          owner: t.owner,
+          bank: t.bank,
+          time: t.time,
+          jenis: jenisFilter,
+          detail: 'Tagihan ' + jenisFilter + ' periode ' + periode,
+          amount: Number(t[key]) || 0,
+        })
+      })
+      return out
+    }
 
     const verifiedMap = new Map<string, { unit: string; owner: string; bank: string; time: string }>()
     verifiedTxs
@@ -829,7 +854,7 @@ export default function LaporanAdminPage() {
                 Detail Pembayaran Masuk Penghuni — {jenisFilter} ({periode})
               </h3>
               <p className="text-[11px] text-gray-500 mt-0.5">
-                Menampilkan {paidResidentDetails.length} unit penghuni yang pembayarannya sudah masuk &amp; terverifikasi untuk kategori {jenisFilter}.
+                Menampilkan {paidResidentDetails.length} unit penghuni yang pembayarannya sudah masuk &amp; terverifikasi untuk kategori {jenisFilter}.{!hasLive && PERIOD_REPORT_DATA[periode] ? ' Rekap di atas memakai data contoh seluruh gedung, sedangkan daftar ini hanya unit yang tercatat di aplikasi.' : ''}
               </p>
             </div>
             <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 self-start sm:self-auto">

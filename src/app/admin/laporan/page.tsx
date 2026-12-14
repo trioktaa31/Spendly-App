@@ -231,39 +231,8 @@ export default function LaporanAdminPage() {
   const paidResidentDetails = (() => {
     if (jenisFilter === 'Semua') return []
 
-    const verifiedMap = new Map<string, { unit: string; owner: string; bank: string; time: string }>()
-    verifiedTxs
-      .filter(
-        (tx: any) =>
-          tx.status === 'terverifikasi' &&
-          ((!tx.period && periode === 'November 2026') || tx.period === periode)
-      )
-      .forEach((tx: any) => {
-        verifiedMap.set(tx.unit, {
-          unit: tx.unit,
-          owner: tx.owner,
-          bank: tx.bank,
-          time: tx.time,
-        })
-      })
-
-    if (periode === 'November 2026') {
-      unitsList
-        .filter((u) => u.status === 'lunas')
-        .forEach((u) => {
-          if (!verifiedMap.has(u.unit)) {
-            verifiedMap.set(u.unit, {
-              unit: u.unit,
-              owner: u.owner,
-              bank: 'VA Bank',
-              time: `${periode}`,
-            })
-          }
-        })
-    }
-
-    return Array.from(verifiedMap.values()).map((entry) => {
-      const unitInfo = unitsList.find((u) => u.unit === entry.unit)
+    return periodVerifiedTxs.map((tx: any, idx: number) => {
+      const unitInfo = unitsList.find((u) => u.unit === tx.unit)
       const area = unitInfo?.area || 54
       const airUsage = unitInfo ? Math.max(10, unitInfo.airMeterAkhir - unitInfo.airMeterAwal) : 16
       const listrikUsage = unitInfo ? Math.max(250, unitInfo.listrikMeterAkhir - unitInfo.listrikMeterAwal) : 380
@@ -282,7 +251,11 @@ export default function LaporanAdminPage() {
       }
 
       return {
-        ...entry,
+        id: tx.id || `${tx.unit}-${idx}`,
+        unit: tx.unit,
+        owner: tx.owner,
+        bank: tx.bank,
+        time: tx.time,
         jenis: jenisFilter,
         detail,
         amount,
@@ -860,7 +833,7 @@ export default function LaporanAdminPage() {
               </thead>
               <tbody className="divide-y divide-cream-100">
                 {paidResidentDetails.map((item) => (
-                  <tr key={item.unit} className="hover:bg-cream-50/50">
+                  <tr key={item.id} className="hover:bg-cream-50/50">
                     <td className="py-3 px-3 font-bold text-gray-900">{item.unit}</td>
                     <td className="py-3 px-3 font-medium text-gray-800">{item.owner}</td>
                     <td className="py-3 px-3 text-gray-600">{item.detail}</td>

@@ -94,10 +94,12 @@ export default function RiwayatPage() {
     }
   }, [])
 
-  const filteredHistory = paymentHistory.filter((item) => {
-    if (statusFilter === 'all') return true
-    return item.status === statusFilter
-  })
+  const filteredHistory = paymentHistory
+    .filter((item) => {
+      if (statusFilter === 'all') return true
+      return item.status === statusFilter
+    })
+    .sort((a: any, b: any) => new Date(b.paid_at).getTime() - new Date(a.paid_at).getTime())
 
   // Calculate statistics
   const totalPaidThisYear = paymentHistory.reduce((sum, item) => sum + item.amount, 0)
@@ -130,7 +132,14 @@ export default function RiwayatPage() {
       air: 18,
       total: extraByMonth[m],
     }))
-  const liveUsageChart = [...baseChart, ...extraMonths]
+  const monthOrder = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+  const liveUsageChart = [...baseChart, ...extraMonths].sort((a, b) => {
+    const idxA = monthOrder.indexOf(a.month)
+    const idxB = monthOrder.indexOf(b.month)
+    const normA = idxA <= 1 ? idxA + 12 : idxA
+    const normB = idxB <= 1 ? idxB + 12 : idxB
+    return normA - normB
+  })
 
   return (
     <div className="space-y-8 max-w-6xl pb-16">

@@ -64,26 +64,48 @@ export default function RiwayatPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'success' | 'pending'>('all')
   const [paymentHistory, setPaymentHistory] = useState(dummyPaymentHistory)
 
+  const getPeriodLabel = (item: any): string => {
+    const raw = String(item.period || item.bill_type || '').trim()
+    const match = raw.match(/(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s+\d{4}/i)
+    if (match) return match[0]
+    const d = new Date(item.paid_at || Date.now())
+    if (!Number.isNaN(d.getTime())) {
+      return d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
+    }
+    return 'November 2026'
+  }
+
+  const getPeriodSortKey = (label: string): number => {
+    const months = [
+      'januari', 'februari', 'maret', 'april', 'mei', 'juni',
+      'juli', 'agustus', 'september', 'oktober', 'november', 'desember',
+    ]
+    const lower = label.toLowerCase()
+    const mIdx = months.findIndex((m) => lower.includes(m))
+    const yMatch = label.match(/\d{4}/)
+    const year = yMatch ? Number(yMatch[0]) : 2026
+    return year * 12 + (mIdx >= 0 ? mIdx : 10)
+  }
+
   useEffect(() => {
     const syncHistory = () => {
       try {
         const saved = localStorage.getItem('spendly_payment_history')
-        if (saved) {
-          const parsed = JSON.parse(saved)
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            const seen = new Set<string>()
-            const merged = [...parsed, ...dummyPaymentHistory].filter((item: any) => {
-              const key = item.id || `${item.bill_type}-${item.paid_at}-${item.amount}`
-              if (seen.has(key)) return false
-              seen.add(key)
-              return true
-            })
-            setPaymentHistory(merged)
-            return
+        const parsed = saved ? JSON.parse(saved) : []
+        const combined = Array.isArray(parsed) ? [...parsed, ...dummyPaymentHistory] : dummyPaymentHistory
+
+        // Deduplikasi: maksimal 1 riwayat per bulan (ambil yang paling baru)
+        const byMonth = new Map<string, any>()
+        combined.forEach((item: any) => {
+          const label = getPeriodLabel(item)
+          if (!byMonth.has(label)) {
+            byMonth.set(label, { ...item, period: label, bill_type: label })
           }
-        }
-      } catch {}
-      setPaymentHistory(dummyPaymentHistory)
+        })
+        setPaymentHistory(Array.from(byMonth.values()))
+      } catch {
+        setPaymentHistory(dummyPaymentHistory)
+      }
     }
     syncHistory()
     window.addEventListener('storage', syncHistory)
@@ -99,7 +121,7 @@ export default function RiwayatPage() {
       if (statusFilter === 'all') return true
       return item.status === statusFilter
     })
-    .sort((a: any, b: any) => new Date(b.paid_at).getTime() - new Date(a.paid_at).getTime())
+    .sort((a: any, b: any) => getPeriodSortKey(getPeriodLabel(b)) - getPeriodSortKey(getPeriodLabel(a)))
 
   // Calculate statistics
   const totalPaidThisYear = paymentHistory.reduce((sum, item) => sum + item.amount, 0)

@@ -14,7 +14,14 @@ import {
 } from 'lucide-react'
 import { dummyVerificationList } from '@/lib/dummy-admin-data'
 import { formatRupiah } from '@/lib/utils'
-import { MONTH_NAMES_ID, getAllPeriods } from '@/lib/sync-storage'
+import {
+  MONTH_NAMES_ID,
+  getAllPeriods,
+  STORAGE_KEYS,
+  readStorage,
+  getInitialPaymentHistory,
+  updateUnitStatusInStorage,
+} from '@/lib/sync-storage'
 
 const BASE_PERIOD_LABEL = 'November 2026'
 
@@ -67,7 +74,7 @@ export default function VerifikasiPembayaranPage() {
           const parsed = JSON.parse(saved)
           setList(parsed)
           const pendingOrFailed = parsed.filter(
-            (i: any) => i.status === 'menunggu' || i.status === 'gagal'
+            (i: any) => !i.awaitingPayment && (i.status === 'menunggu' || i.status === 'gagal')
           ).length
           localStorage.setItem('spendly_payment_count', String(pendingOrFailed))
           return
@@ -103,7 +110,7 @@ export default function VerifikasiPembayaranPage() {
   const handleVerifyAll = () => {
     setList((prev) => {
       const updated = prev.map((item) =>
-        item.status === 'menunggu' && (periodFilter === 'semua' || periodOf(item) === periodFilter)
+        item.status === 'menunggu' && !(item as any).awaitingPayment && (periodFilter === 'semua' || periodOf(item) === periodFilter)
           ? { ...item, status: 'terverifikasi' as const, verifiedAt: nowLabel() }
           : item
       )
@@ -144,7 +151,59 @@ export default function VerifikasiPembayaranPage() {
     setTimeout(() => setToastMessage(null), 3500)
   }
 
-  const periodList = list.filter((item) => periodFilter === 'semua' || periodOf(item) === periodFilter)
+  // Setelah admin memverifikasi: tagihan penghuni jadi Lunas, masuk riwayat, status unit diperbarui
+  useEffect(() => {
+    const todo = list.filter((i: any) => i.status === 'terverifikasi' && i.verifiedAt && !i.applied)
+    if (todo.length === 0) return
+    try {
+      const today = new Date().toLocaleDateString('en-CA')
+      let payHistory: any[] = readStorage<any[]>(STORAGE_KEYS.PAYMENT_HISTORY, getInitialPaymentHistory() as any[])
+      const billsRaw = localStorage.getItem('spendly_resident_bills')
+      let bills: any[] = billsRaw ? JSON.parse(billsRaw) : []
+
+      todo.forEach((item: any) => {
+        if (Array.isArray(item.billIds) && item.billIds.length > 0) {
+          bills = bills.map((b: any) => (item.billIds.includes(b.id) ? { ...b, status: 'paid' } : b))
+        }
+        const hid = 'pay-' + item.id
+        if (!payHistory.some((h: any) => h.id === hid)) {
+          payHistory = [
+            {
+              id: hid,
+              period_label: item.period || BASE_PERIOD_LABEL,
+              amount: item.amount,
+              status: 'success',
+              paid_at: today,
+              unit: item.unit,
+              owner: item.owner,
+              bank: item.bank,
+              bankName: item.bankName,
+              rincian: item.rincian,
+            },
+            ...payHistory,
+          ]
+        }
+      })
+
+      const ids = new Set(todo.map((i: any) => i.id))
+      const marked = list.map((i: any) => (ids.has(i.id) ? { ...i, applied: true } : i))
+      localStorage.setItem('spendly_verification_list', JSON.stringify(marked))
+      localStorage.setItem(STORAGE_KEYS.PAYMENT_HISTORY, JSON.stringify(payHistory))
+      if (billsRaw) localStorage.setItem('spendly_resident_bills', JSON.stringify(bills))
+      setList(marked)
+
+      todo.forEach((item: any) => {
+        const stillOpen =
+          item.unit === 'A-12/05' && bills.some((b: any) => b.status === 'unpaid' || b.status === 'pending')
+        if (!stillOpen) updateUnitStatusInStorage(item.unit, 'lunas')
+      })
+      window.dispatchEvent(new Event('storage'))
+    } catch {}
+  }, [list])
+
+  const periodList = list.filter(
+    (item: any) => !item.awaitingPayment && (periodFilter === 'semua' || periodOf(item) === periodFilter)
+  )
   const filteredList = periodList.filter((item) => {
     if (activeTab === 'semua') return true
     return item.status === activeTab

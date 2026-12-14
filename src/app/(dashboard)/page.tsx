@@ -299,8 +299,8 @@ export default function DashboardPage() {
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-2">
-                        <span className={bill.status === 'unpaid' ? 'badge-unpaid' : 'badge-paid'}>
-                          {bill.status === 'unpaid' ? 'Belum dibayar' : 'Lunas'}
+                        <span className={bill.status === 'unpaid' || (bill.status as string) === 'pending' ? 'badge-unpaid' : 'badge-paid'}>
+                          {bill.status === 'unpaid' ? 'Belum dibayar' : (bill.status as string) === 'pending' ? 'Menunggu verifikasi' : 'Lunas'}
                         </span>
                         <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-primary-600 transition-colors" />
                       </div>

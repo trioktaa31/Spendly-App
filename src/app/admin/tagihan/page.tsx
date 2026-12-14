@@ -193,6 +193,7 @@ export default function KelolaTagihanPage() {
         owner: currentUnit.owner,
         bank: 'VA Tagihan',
         bankName: 'Virtual Account (tagihan diterbitkan pengelola)',
+        awaitingPayment: currentUnit.unit === 'A-12/05',
         period: selectedPeriod,
         dueDate: dueDate,
         rincian: [
@@ -209,7 +210,7 @@ export default function KelolaTagihanPage() {
       const updatedVerif = [newVerifItem, ...currentVerif]
       localStorage.setItem('spendly_verification_list', JSON.stringify(updatedVerif))
       const notifCount = updatedVerif.filter(
-        (v: any) => v.status === 'menunggu' || v.status === 'gagal'
+        (v: any) => !v.awaitingPayment && (v.status === 'menunggu' || v.status === 'gagal')
       ).length
       localStorage.setItem('spendly_payment_count', String(notifCount))
     } catch {}

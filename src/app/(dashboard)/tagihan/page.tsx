@@ -99,6 +99,7 @@ export default function TagihanPage() {
   const [selectedBillToPay, setSelectedBillToPay] = useState<BillItem | 'ALL' | null>(null)
   const [copied, setCopied] = useState(false)
   const [isPaidSuccess, setIsPaidSuccess] = useState(false)
+  const [paidAmount, setPaidAmount] = useState(0)
 
   const unpaidBills = bills.filter((b) => b.status === 'unpaid')
   const totalAmount = unpaidBills.reduce((acc, curr) => acc + curr.amount, 0)
@@ -127,22 +128,29 @@ export default function TagihanPage() {
   const handleSimulatePayment = () => {
     let updated: BillItem[] = []
     if (selectedBillToPay === 'ALL') {
-      updated = bills.map((b) => ({ ...b, status: 'paid' as const }))
+      updated = bills.map((b) => (b.status === 'unpaid' ? { ...b, status: 'pending' as any } : b))
     } else if (selectedBillToPay) {
-      updated = bills.map((b) => (b.id === selectedBillToPay.id ? { ...b, status: 'paid' as const } : b))
+      updated = bills.map((b) => (b.id === selectedBillToPay.id ? { ...b, status: 'pending' as any } : b))
     }
     setBills(updated)
     localStorage.setItem('spendly_resident_bills', JSON.stringify(updated))
 
     // Catat ke antrean verifikasi pembayaran admin untuk unit A-12/05 (Okta)
     const amountPaid = activeAmount
+    setPaidAmount(amountPaid)
     const newTx = {
       id: `v-${Date.now()}`,
-      time: 'Hari ini, baru saja',
+      time: 'Hari ini, ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB',
       unit: 'A-12/05',
       owner: 'Okta',
       bank: selectedBank.name.split(' ')[0],
       bankName: selectedBank.name,
+      billIds: (selectedBillToPay === 'ALL'
+        ? bills.filter((b) => b.status === 'unpaid')
+        : selectedBillToPay
+        ? [selectedBillToPay]
+        : []
+      ).map((b) => b.id),
       period: billPeriod,
       rincian: (selectedBillToPay === 'ALL'
         ? bills.filter((b) => b.status === 'unpaid')
@@ -155,11 +163,16 @@ export default function TagihanPage() {
     }
     const savedTxs = localStorage.getItem('spendly_verification_list')
     const currentTxs = savedTxs ? JSON.parse(savedTxs) : []
-    const updatedTxs = [newTx, ...currentTxs]
+    const remainingUnpaid = updated.filter((b: any) => b.status === 'unpaid').length
+    const cleanedTxs = currentTxs.filter(
+      (t: any) =>
+        !(t.awaitingPayment && t.unit === 'A-12/05' && t.period === billPeriod && remainingUnpaid === 0)
+    )
+    const updatedTxs = [newTx, ...cleanedTxs]
     localStorage.setItem('spendly_verification_list', JSON.stringify(updatedTxs))
     localStorage.setItem(
       'spendly_payment_count',
-      String(updatedTxs.filter((t: any) => t.status === 'menunggu' || t.status === 'gagal').length)
+      String(updatedTxs.filter((t: any) => !t.awaitingPayment && (t.status === 'menunggu' || t.status === 'gagal')).length)
     )
     window.dispatchEvent(new Event('storage'))
 
@@ -293,6 +306,7 @@ export default function TagihanPage() {
           {bills.map((bill) => {
             const isExpanded = expandedBillId === bill.id
             const isPaid = bill.status === 'paid'
+            const isPending = (bill.status as string) === 'pending'
 
             return (
               <div
@@ -315,10 +329,12 @@ export default function TagihanPage() {
                           className={`text-xs px-2.5 py-0.5 rounded-full font-medium ${
                             isPaid
                               ? 'bg-emerald-100 text-emerald-700'
+                              : isPending
+                              ? 'bg-blue-100 text-blue-800'
                               : 'bg-amber-100 text-amber-800'
                           }`}
                         >
-                          {isPaid ? 'Lunas' : 'Belum Dibayar'}
+                          {isPaid ? 'Lunas' : isPending ? 'Menunggu Verifikasi' : 'Belum Dibayar'}
                         </span>
                       </div>
                       <p className="text-xs text-gray-500 mt-0.5">{bill.description}</p>
@@ -374,7 +390,7 @@ export default function TagihanPage() {
                           ID Tagihan: <code className="text-gray-700 font-mono">{bill.id}</code>
                         </span>
 
-                        {!isPaid ? (
+                        {!isPaid && !isPending ? (
                           <button
                             onClick={() => handleOpenPay(bill)}
                             className="px-6 py-2.5 bg-gradient-to-r from-[#8B6914] to-[#C4A265] text-white text-xs font-semibold rounded-xl hover:shadow-md transition-all active:scale-95"
@@ -383,7 +399,7 @@ export default function TagihanPage() {
                           </button>
                         ) : (
                           <span className="flex items-center gap-1.5 text-xs text-emerald-600 font-medium">
-                            <CheckCircle2 className="w-4 h-4" /> Tagihan telah terbayar
+                            <CheckCircle2 className="w-4 h-4" /> {isPending ? 'Pembayaran diterima, menunggu verifikasi pengelola' : 'Tagihan telah terbayar'}
                           </span>
                         )}
                       </div>
@@ -421,8 +437,8 @@ export default function TagihanPage() {
                   <h3 className="text-2xl font-bold text-gray-900">Pembayaran Berhasil!</h3>
                   <p className="text-sm text-gray-600 max-w-xs mx-auto">
                     Terima kasih. Pembayaran sejumlah{' '}
-                    <strong className="text-gray-900">{formatRupiah(activeAmount)}</strong> telah
-                    diverifikasi secara otomatis oleh sistem.
+                    <strong className="text-gray-900">{formatRupiah(paidAmount)}</strong> telah
+                    diterima dan menunggu verifikasi pengelola.
                   </p>
                 </div>
               ) : (

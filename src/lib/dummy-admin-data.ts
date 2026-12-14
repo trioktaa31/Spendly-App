@@ -40,6 +40,8 @@ export interface AdminUnitItem {
 
   // Informasi Tambahan Pihak Pengelola Apartemen
   billResponsibleParty: 'Pihak 1 (Pemilik)' | 'Pihak 2 (Penyewa)'
+  vehicleType?: 'mobil' | 'motor'
+  plateNumber?: string // plat nomor kendaraan (satu kendaraan per unit)
   accessCardCount: number
   parkingSlot?: string
   conciergeNotes?: string
@@ -73,6 +75,8 @@ export const dummyUnits: AdminUnitItem[] = [
     billResponsibleParty: 'Pihak 1 (Pemilik)',
     accessCardCount: 2,
     parkingSlot: 'B1-04',
+    vehicleType: 'mobil',
+    plateNumber: 'B 1234 OKT',
     conciergeNotes: 'Dihuni langsung oleh pemilik unit. Memiliki 1 stiker parkir mobil resmi.',
   },
   {

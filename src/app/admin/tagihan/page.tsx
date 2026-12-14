@@ -30,7 +30,25 @@ const PERIOD_OPTIONS = [
 export default function KelolaTagihanPage() {
   const [selectedUnitId, setSelectedUnitId] = useState(dummyUnits[0].id)
   const [selectedPeriod, setSelectedPeriod] = useState('November 2026')
-  const currentUnit = dummyUnits.find((u) => u.id === selectedUnitId) || dummyUnits[0]
+  const [unitsList, setUnitsList] = useState<any[]>(dummyUnits)
+  useEffect(() => {
+    const loadUnits = () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.UNITS)
+        if (!raw) return
+        const parsed = JSON.parse(raw)
+        if (Array.isArray(parsed) && parsed.length > 0) setUnitsList(parsed)
+      } catch {}
+    }
+    loadUnits()
+    window.addEventListener('storage', loadUnits)
+    window.addEventListener('focus', loadUnits)
+    return () => {
+      window.removeEventListener('storage', loadUnits)
+      window.removeEventListener('focus', loadUnits)
+    }
+  }, [])
+  const currentUnit = unitsList.find((u: any) => u.id === selectedUnitId) || unitsList[0]
   const [periodOptions, setPeriodOptions] = useState(PERIOD_OPTIONS)
   useEffect(() => {
     setPeriodOptions(getAllPeriods())
@@ -47,6 +65,20 @@ export default function KelolaTagihanPage() {
   const [includeParkir, setIncludeParkir] = useState(true)
   const [jenisKendaraan, setJenisKendaraan] = useState<'mobil' | 'motor'>('mobil')
   const [platNomor, setPlatNomor] = useState('B 1234 OKT')
+  const [vehicleSig, setVehicleSig] = useState('')
+  useEffect(() => {
+    const u: any = unitsList.find((x: any) => x.id === selectedUnitId)
+    if (!u) return
+    const base: any = dummyUnits.find((d) => d.id === u.id)
+    const plate: string = u.plateNumber !== undefined ? u.plateNumber : base?.plateNumber || ''
+    const type = u.vehicleType !== undefined ? u.vehicleType : base?.vehicleType
+    const sig = selectedUnitId + '|' + plate + '|' + (type || '')
+    if (sig === vehicleSig) return
+    setVehicleSig(sig)
+    setPlatNomor(plate)
+    setJenisKendaraan(type === 'motor' ? 'motor' : 'mobil')
+    setIncludeParkir(plate.trim() !== '')
+  }, [unitsList, selectedUnitId, vehicleSig])
   const TARIF_PARKIR: Record<'mobil' | 'motor', number> = { mobil: 150000, motor: 50000 }
 
   const [notification, setNotification] = useState<string | null>(null)
@@ -63,7 +95,7 @@ export default function KelolaTagihanPage() {
 
   const handleUnitChange = (id: string) => {
     setSelectedUnitId(id)
-    const unit = dummyUnits.find((u) => u.id === id)
+    const unit = unitsList.find((u: any) => u.id === id)
     if (unit) {
       setAirAwal(unit.airMeterAwal)
       setAirAkhir(unit.airMeterAkhir)
@@ -271,7 +303,7 @@ export default function KelolaTagihanPage() {
                 onChange={(e) => handleUnitChange(e.target.value)}
                 className="w-full text-xs font-semibold p-3 rounded-xl border border-cream-300 bg-cream-50/50 focus:outline-none focus:ring-1 focus:ring-[#8B6914]"
               >
-                {dummyUnits.map((u) => (
+                {unitsList.map((u: any) => (
                   <option key={u.id} value={u.id}>
                     {u.unit} - {u.owner} ({u.type})
                   </option>
@@ -328,7 +360,7 @@ export default function KelolaTagihanPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-gray-600 block mb-1.5">Plat nomor</label>
+                  <label className="text-xs font-semibold text-gray-600 block mb-1.5">Plat nomor (otomatis dari Data Unit)</label>
                   <input
                     type="text"
                     value={platNomor}
